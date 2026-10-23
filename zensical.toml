@@ -202,6 +202,15 @@ nav = [
         ]},
 
     ]},
+    {"Python API" = [
+        "Python/index.md",
+        "Python/install.md",
+        "Python/running.md",
+        "Python/results.md",
+        "Python/graph.md",
+        "Python/examples.md",
+        "Python/reference.md"
+    ]},
     {"Tutorials" = [
     		   "Tutorials/index.md",
 		   "Tutorials/tutorial1.md",
