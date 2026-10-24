@@ -25,6 +25,8 @@ The package is built on two lower layers, whose functions it re-exports:
 - [**Examples**](examples.md): complete scripts
 - [**API reference**](reference.md): every function in one place
 
+To have an LLM agent write and check input files for you, see [AI Agents (MCP)](../Agents/index.md).
+
 ## A first script
 
 ```python

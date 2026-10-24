@@ -211,6 +211,14 @@ nav = [
         "Python/examples.md",
         "Python/reference.md"
     ]},
+    {"AI Agents (MCP)" = [
+        "Agents/index.md",
+        "Agents/setup.md",
+        "Agents/workflow.md",
+        "Agents/tools.md",
+        "Agents/validation.md",
+        "Agents/evaluation.md"
+    ]},
     {"Tutorials" = [
     		   "Tutorials/index.md",
 		   "Tutorials/tutorial1.md",
