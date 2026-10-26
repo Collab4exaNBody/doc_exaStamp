@@ -8,9 +8,39 @@ icon: simple/cmake
 
 ## **Minimal requirements**
 
+### **macOS prerequisites**
+
+On macOS, `exaStamp` builds for CPU only (no `Cuda` nor `HIP`), with the [Homebrew](https://brew.sh) packages below. Apple's `clang` has no `OpenMP` support, so two compilers can be used:
+
+- **GCC (recommended)**: same C++ standard library (`libstdc++`) as Linux builds. All tests pass, including the physics regression collection, whose references are made with `libstdc++`.
+- **LLVM clang**: uses `libc++`. Everything builds and runs, but the random distributions of `libc++` differ from those of `libstdc++`: initial velocities and noise differ from a Linux run, and the physics regression tests fail.
+
+=== "`macOS x GCC`"
+
+    ```bash linenums="1"
+    brew install cmake ninja open-mpi gcc
+    # use the major version installed by Homebrew (ls $(brew --prefix)/bin/g++-*)
+    export CC=$(brew --prefix)/bin/gcc-16
+    export CXX=$(brew --prefix)/bin/g++-16
+    export OMPI_CC=${CC}
+    export OMPI_CXX=${CXX}
+    ```
+
+=== "`macOS x Clang`"
+
+    ```bash linenums="1"
+    brew install cmake ninja open-mpi llvm yaml-cpp
+    export CC=$(brew --prefix)/opt/llvm/bin/clang
+    export CXX=$(brew --prefix)/opt/llvm/bin/clang++
+    export OMPI_CC=${CC}
+    export OMPI_CXX=${CXX}
+    ```
+
+`OMPI_CC` and `OMPI_CXX` make the `open-mpi` wrappers (`mpicc`, `mpicxx`) use the same compiler. Keep these variables exported in the shell used for all the builds below (`YAML`, `onika`, `exaNBody`, `exaStamp`): mixing compilers is not supported, `libstdc++` and `libc++` libraries cannot be linked together. For the Python packages, use one virtual environment per compiler.
+
 ### **YAML library**
 
-All three platforms extensively use the ``YAML`` Library. To build ``YAML`` from sources, read the following instructions. Installations procedures using `apt-get`, `spack`  or `CMake` are provided.
+All three platforms extensively use the ``YAML`` Library. To build ``YAML`` from sources, read the following instructions. Installations procedures using `apt-get`, `spack`, `CMake` or, on macOS, Homebrew are provided.
 
 === "`apt-get`"
 
@@ -56,8 +86,19 @@ All three platforms extensively use the ``YAML`` Library. To build ``YAML`` from
     cd ../../
     rm -r ${YAMLTMPFOLDER}
     ```
+
+=== "`macOS x GCC`"
+
+    The Homebrew `yaml-cpp` is built with `libc++` and cannot be linked with `GCC`: build it from sources with the `CMake` procedure above, in the shell where `CC` and `CXX` point to `GCC` (see [macOS prerequisites](#macos-prerequisites)). With `CMake` 4 or newer, add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to the `cmake` command.
+
+=== "`macOS x Clang`"
+
+    ```bash linenums="1"
+    brew install yaml-cpp
+    export YAML_CPP_INSTALL_DIR=$(brew --prefix)/opt/yaml-cpp
+    ```
     
-At this point, you should have YAML installed on your system. Please note that the installation procedure of YAML from sources using `CMake` also works on HPC clusters. In the following, remember to add the `-DCMAKE_PREFIX_PATH=${YAML_CPP_INSTALL_DIR}` argument to your `CMake` command.
+At this point, you should have YAML installed on your system. Please note that the installation procedure of YAML from sources using `CMake` also works on HPC clusters. With `CMake` 4 or newer, `yaml-cpp-0.6.3` needs `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to configure. In the following, remember to add the `-DCMAKE_PREFIX_PATH=${YAML_CPP_INSTALL_DIR}` argument to your `CMake` command.
 
 ### **Onika**
 
@@ -70,7 +111,7 @@ export ONIKA_SRC_DIR=${HOME}/dev/onika
 export ONIKA_INSTALL_DIR=${HOME}/local/onika
 ```
 
-Finally, build and install `onika` using the following instructions depending on the platform. Available instructions are for Linux machines without GPU, with `Cuda` (NVIDIA) and with `HIP` (AMD) support.
+Finally, build and install `onika` using the following instructions depending on the platform. Available instructions are for Linux machines without GPU, with `Cuda` (NVIDIA) and with `HIP` (AMD) support, and for macOS (CPU only, see [macOS prerequisites](#macos-prerequisites)).
 
 === "`Linux x GCC`"
 
@@ -123,6 +164,43 @@ Finally, build and install `onika` using the following instructions depending on
     make -j4 install
     ```
 
+=== "`macOS x GCC`"
+
+    ``` bash linenums="1"
+    mkdir build_onika && cd build_onika
+    ONIKA_SETUP_ENV_COMMANDS=""
+    eval ${ONIKA_SETUP_ENV_COMMANDS}
+    cmake -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=${ONIKA_INSTALL_DIR} \
+          -DCMAKE_PREFIX_PATH=${YAML_CPP_INSTALL_DIR} \
+          -DONIKA_BUILD_CUDA=OFF \
+          -DONIKA_HAVE_OPENMP_TOOLS=OFF \
+          -DONIKA_SETUP_ENV_COMMANDS="${ONIKA_SETUP_ENV_COMMANDS}" \
+          ${ONIKA_SRC_DIR}
+    ninja install
+    ```
+
+    `ONIKA_HAVE_OPENMP_TOOLS=OFF`: the `GCC` OpenMP runtime (`libgomp`) does not provide the OpenMP tools interface (`omp-tools.h`).
+
+=== "`macOS x Clang`"
+
+    ``` bash linenums="1"
+    mkdir build_onika && cd build_onika
+    ONIKA_SETUP_ENV_COMMANDS=""
+    eval ${ONIKA_SETUP_ENV_COMMANDS}
+    cmake -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=${ONIKA_INSTALL_DIR} \
+          -DCMAKE_PREFIX_PATH=${YAML_CPP_INSTALL_DIR} \
+          -DONIKA_BUILD_CUDA=OFF \
+          -DONIKA_SETUP_ENV_COMMANDS="${ONIKA_SETUP_ENV_COMMANDS}" \
+          ${ONIKA_SRC_DIR}
+    ninja install
+    ```
+
+    The OpenMP runtime (`libomp`) comes with the Homebrew `llvm` package.
+
 !!! note "GPU options"
 
     `ONIKA_BUILD_CUDA=ON` enables GPU acceleration. With `ONIKA_ENABLE_HIP=ON`, `HIP` is used instead of `Cuda`. `ROCM_INSTALL_ROOT` defaults to `/opt/rocm`. `${ARCH}` is the target GPU architecture (e.g. `80` for an NVIDIA A100 with `Cuda`, `gfx90a` for an AMD MI250 with `HIP`).
@@ -138,7 +216,7 @@ export XNB_SRC_DIR=${HOME}/dev/exaNBody
 export XNB_INSTALL_DIR=${HOME}/local/exaNBody
 ```
 
-Finally, build and install `exaNBody` using the following instructions. First sourcing the `onika` environment will automatically update whether `cuda` support is available.
+Finally, build and install `exaNBody` using the following instructions. First sourcing the `onika` environment will automatically update whether `cuda` support is available. On macOS, the same commands apply, in the shell where the compiler variables of the [macOS prerequisites](#macos-prerequisites) are exported.
 
 ```bash linenums="1"
 mkdir build_exaNBody && cd build_exaNBody
@@ -169,7 +247,7 @@ export XSP_SRC_DIR=${HOME}/dev/exaStamp
 export XSP_INSTALL_DIR=${HOME}/local/exaStamp
 ```
 
-Finally, build and install `exaStamp` using the following instructions. First sourcing the `exaNBody` environment will automatically update whether GPU support is available.
+Finally, build and install `exaStamp` using the following instructions. First sourcing the `exaNBody` environment will automatically update whether GPU support is available. On macOS, the same commands apply, in the shell where the compiler variables of the [macOS prerequisites](#macos-prerequisites) are exported.
 
 ```bash linenums="1"
 mkdir build_exaStamp && cd build_exaStamp
@@ -256,7 +334,7 @@ Each machine learning potential lives in its own plugin and is disabled by defau
     -DEXASTAMP_MLIP_POD_BLAS_VENDOR=OpenBLAS
     ```
 
-    POD requires BLAS and LAPACK. `EXASTAMP_MLIP_POD_BLAS_VENDOR` (default empty, CMake auto-selects) is passed to CMake's `BLA_VENDOR` to select a specific implementation, e.g. `OpenBLAS`, `Intel10_64lp` or `Generic`.
+    POD requires BLAS and LAPACK. `EXASTAMP_MLIP_POD_BLAS_VENDOR` (default empty, CMake auto-selects) is passed to CMake's `BLA_VENDOR` to select a specific implementation, e.g. `OpenBLAS`, `Intel10_64lp` or `Generic`. On macOS, the default finds Apple's `Accelerate` framework: no extra package is needed.
 
 === "MTP"
 

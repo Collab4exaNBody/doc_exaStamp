@@ -21,6 +21,9 @@ python3 -m venv pyexastamp
 pyexastamp/bin/pip install numpy pybind11 pytest
 ```
 
+!!! note "macOS"
+    Build the three packages in the shell where the compiler variables of the [macOS prerequisites](../BuildInstall/cmake_installation.md#macos-prerequisites) are exported, like the C++ projects. Packages built with `GCC` (`libstdc++`) and with LLVM `clang` (`libc++`) cannot be mixed: if you keep both builds, give each its own virtual environment (e.g. `pyexastamp-gcc` and `pyexastamp-clang`), since installing one would replace the other.
+
 ## Build
 
 Turn on the Python option of each project and point CMake to the virtual environment's interpreter:
