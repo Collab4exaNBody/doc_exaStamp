@@ -24,6 +24,7 @@ exastamp-mcp --workspace my_runs --doc-dir /path/to/doc_exaStamp/docs
 |---|---|---|
 | `--workspace DIR` | current directory, or `EXASTAMP_MCP_WORKSPACE` | where inputs are written and run; paths outside it are refused |
 | `--doc-dir DIR` | `EXASTAMP_DOC_DIR` | the `docs/` folder of this documentation, for `search_docs`; optional |
+| `--max-run-steps N` | `EXASTAMP_MCP_MAX_RUN_STEPS`, no cap | cap every `run_input` to N time steps (the agent's runs only check that the input starts) |
 | `--index-examples` | | build every shipped example once, record which ones work with this build, and exit |
 
 The server speaks MCP over stdio: an MCP client starts it, you do not run it by hand except for `--index-examples`.

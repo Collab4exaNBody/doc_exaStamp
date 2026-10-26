@@ -217,7 +217,8 @@ nav = [
         "Agents/workflow.md",
         "Agents/tools.md",
         "Agents/validation.md",
-        "Agents/evaluation.md"
+        "Agents/evaluation.md",
+        "Agents/results.md"
     ]},
     {"Tutorials" = [
     		   "Tutorials/index.md",

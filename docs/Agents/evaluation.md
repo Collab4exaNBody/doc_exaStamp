@@ -4,7 +4,7 @@ icon: material/clipboard-check-outline
 
 # Evaluation
 
-`exaStamp/python/mcp_eval/` measures how well an agent turns requests into working inputs. It holds 20 requests, from a plain EAM crystal to a non-cubic tin cell or a temperature ramp, each with machine-checkable expectations.
+`exaStamp/python/mcp_eval/` measures how well an agent turns requests into working inputs. It holds 30 requests, each with machine-checkable expectations: 20 fit `build_input` (from a plain EAM crystal to a non-cubic tin cell or a temperature ramp), 10 do not (SNAP, NPT, multimat, rigid water, restart, regions, an unavailable feature...). Results: [Evaluation results](results.md).
 
 ## Cases
 
@@ -31,6 +31,8 @@ python run_eval.py --reference                 # no model: every case is feasibl
 python run_eval.py --claude-code               # Claude Code drives the server, with your Claude account
 python run_eval.py --claude-code --only ta_bcc_eam_nvt,sn_2bct --workspaces runs --out results.json
 python run_eval.py --api-model claude-opus-5-5 # Anthropic API, billed per token
+python run_eval.py --opencode opencode/big-pickle   # opencode, any provider/model it knows
+python run_eval.py --claude-code --doc-dir ../../../doc_exaStamp/docs   # with search_docs
 ```
 
 ```text
@@ -49,6 +51,19 @@ PASS cu_fcc_eam_nve         calls= 0 first_try=True
 `--reference` writes each case's reference spec with `build_input` and grades it. It calls no model and costs nothing; it checks that the cases and the install agree.
 
 `--claude-code` runs each case with the Claude Code CLI (`claude -p`), signed in with your Claude account: it counts against your subscription's usage limits and is not billed per token. API key variables are removed from its environment, so it cannot fall back to API billing. It sees only the `exastamp` tools (built-in tools are disabled), and `--model` selects the model (e.g. `--model sonnet`). Each case takes 20 to 60 s.
+
+`--opencode provider/model` runs each case with the opencode CLI, against a private `opencode serve` started in the case's workspace with its own configuration: only the `exastamp` MCP server, shell, edits, web access and paths outside the workspace denied. The free `opencode/*` models and local models (e.g. `lmstudio/...`) cost nothing. opencode calls MCP tools from JavaScript in its `execute` tool; the calls are counted from that code. Each case's opencode events are kept in `opencode-events.jsonl` in its workspace.
+
+Options common to the agent modes:
+
+| Option | Default | Effect |
+|---|---|---|
+| `--doc-dir DIR` | `$EXASTAMP_DOC_DIR` | `doc_exaStamp/docs`: enables `search_docs` and `get_doc` |
+| `--max-run-steps N` | 1 | the server caps `run_input` to N steps: an agent's run only checks that the input starts (0: no cap) |
+| `--model` | Claude Code's default | with `--claude-code`: model alias or name (`opus`, `sonnet`) |
+| `--only a,b` | all cases | run these cases |
+| `--workspaces DIR` | temporary | keep each case's workspace in `DIR/<case>` |
+| `--out FILE` | | write the results (JSON) |
 
 `--api-model` calls the Anthropic API directly through the `anthropic` SDK (`pip install "anthropic[mcp]"`, API key needed). The API bills every request per token, and an agent resends the tool definitions and the whole conversation at each step: count roughly 0.5 to 2 dollars per case.
 

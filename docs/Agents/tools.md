@@ -14,7 +14,7 @@ icon: material/tools
 | `search_operators(query)` | registered operators whose name or documentation contains every word | |
 | `search_examples(query, tags, limit)` | shipped examples, ranked; `tags` filters on exact values (e.g. `["verlet_nhnpt"]`) | |
 | `get_example(path)` | full text of an example and the files next to it | |
-| `search_docs(query)` / `get_doc(page)` | sections and pages of this documentation (needs `--doc-dir`) | |
+| `search_docs(query)` / `get_doc(page)` | sections of this documentation, each with the outline of its page; whole pages (needs `--doc-dir`) | |
 | `list_potential_files(operator, element)` | installed potential files, with elements and cutoff for EAM alloy files | |
 | `build_input(spec, validate)` | simulation description → commented input, notes, validation report | |
 | `validate_input(yaml, level, steps)` | `static`, `build` or `smoke` validation (see [Validation](validation.md)) | |

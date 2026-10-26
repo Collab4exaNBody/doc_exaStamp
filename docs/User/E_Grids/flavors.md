@@ -56,7 +56,7 @@ Position, velocity, force and potential energy are present on every flavor. Beyo
 
 !!! warning
 
-    Depending on the grid flavor chosen, some fields won't be available for output or for operators that read them — e.g. the global stress tensor from `thermodynamic_state` needs `virial`, so use `grid_flavor_full` (or one of the `_mechanics` flavors) for that.
+    Depending on the grid flavor chosen, some fields won't be available for output or for operators that read them — e.g. the global stress tensor from `thermodynamic_state` needs `virial`, so use `grid_flavor_full` (or one of the `_mechanics` flavors) for that. The same holds for constant-pressure runs (`verlet_nhnpt`, Parrinello-Rahman): without `virial` the pressure is kinetic only and the barostat drives the wrong pressure, without any error at run time.
 
 ## **Recommendations**
 

@@ -24,7 +24,7 @@ E_{\mathrm{Wolf}}(r) =
 \end{cases}
 $$
 
-$E_{\mathrm{shift}}$ is the Lennard-Jones energy at $r_{\mathrm{LJ}}$ when `shiftlj` is true, 0 otherwise. The Wolf force is shifted so that it vanishes at $r_c$, as described on the [Wolf page](coul_wolf.md). The charges $q_i$, $q_j$ are the species charges. The Wolf self energy is not included.
+$E_{\mathrm{shift}}$ is the Lennard-Jones energy at $r_{\mathrm{LJ}}$ when `shiftlj` is true (default), 0 otherwise. The Wolf force is shifted so that it vanishes at $r_c$, as described on the [Wolf page](coul_wolf.md). The charges $q_i$, $q_j$ are the species charges. The Wolf self energy is not included.
 
 <div class="center-table" markdown>
 
@@ -33,16 +33,12 @@ $E_{\mathrm{shift}}$ is the Lennard-Jones energy at $r_{\mathrm{LJ}}$ when `shif
 | `lj_rcut`        | distance   | Cutoff $r_{\mathrm{LJ}}$ of the Lennard-Jones term (0 or missing disables it) |
 | `lj.epsilon`     | energy     | Lennard-Jones well depth $\varepsilon$                             |
 | `lj.sigma`       | distance   | Lennard-Jones distance $\sigma$                                    |
-| `shiftlj`        | —          | Shift the Lennard-Jones energy to zero at `lj_rcut`                |
+| `shiftlj`        | —          | Shift the Lennard-Jones energy to zero at `lj_rcut` (default true) |
 | `cw.alpha`       | 1/distance | Wolf damping parameter $\alpha$                                    |
 | `cw.rc`          | distance   | Cutoff $r_c$ of the Wolf term                                      |
 | `rcut`           | distance   | Cutoff radius of the pair potential, at least $\max(r_{\mathrm{LJ}}, r_c)$ |
 
 </div>
-
-!!! warning
-
-    Always set `shiftlj` explicitly: it has no reliable default for this potential.
 
 ## **YAML syntax**
 
