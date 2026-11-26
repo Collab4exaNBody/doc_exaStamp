@@ -199,6 +199,7 @@ nav = [
                 "User/G_ForceFields/Intramolecular/Improper/opls_improper.md",
                 "User/G_ForceFields/Intramolecular/Improper/no_potential.md"
             ]},
+            "User/G_ForceFields/Intramolecular/polymerisation.md",
         ]},
 
     ]},
