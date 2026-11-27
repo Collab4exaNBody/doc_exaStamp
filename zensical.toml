@@ -236,6 +236,12 @@ extra_css = [
 #    "styles/extra.css"
 ]
 
+# Version (branch) selector: the published site has one folder per branch and a
+# versions.json at its root, built by scripts/build_versions.sh.
+[project.extra.version]
+provider = "mike"
+default = "main"
+
 [project.theme]
 features = [
     "annoce.dismiss",
