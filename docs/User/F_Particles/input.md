@@ -363,6 +363,246 @@ read_xyz_file_with_xform:
 
 `read_xyz_file_with_xform` is also registered under the alias `read_extended_xyz_file` — same class, same slots, same behavior, just a second name (not currently used by any real config in the repo, but valid to use).
 
+### Fast atom readers
+
+`read_extxyz`, `read_lammps_data`, `read_lammps_dump` and `read_hdf5` read the first frame of an atomic system written in a common exchange format. They share one reading engine and one set of parameters, and differ from the readers above in a few ways:
+
+- **Compressed files** (`.gz`, `.bz2`, `.xz`) are read directly, without a temporary file. The compression is detected from the file content, not from its extension. Each codec must be available at build time (see [Atom file readers](../../BuildInstall/cmake_installation.md#atom-file-readers)). `zstd` files are recognized but not supported yet: the reader stops with an error.
+- **Any cell**: orthogonal and triclinic cells are supported. The file cell is the physical system and is never changed: the `domain` block only chooses how it is represented (cell size, periodicity, expandability), and the domain `xform` is always fitted to the file cell.
+- **Atom ids** come from the file when it has an id column (`remap_atom: false`, ids `1..N` become `0..N-1`), otherwise from the order of the atoms in the file.
+- **Extra per-atom columns** can be stored as generic fields (`fields`, see [below](#generic-fields)).
+- **Speed**: the text formats are read by rank 0 and inserted into the grid in one pass (one resize per cell). `read_hdf5` can read in parallel on every rank with MPI-IO.
+
+Lines of the text formats are limited to 64 KiB. Only positions, types, ids and velocities go to the grid. Masses and charges always come from the [`species`](species.md) definitions, whatever the file contains. Numbers are read as-is, in `exaStamp`'s internal units (Å for positions, Å/ps for velocities): no unit conversion is applied.
+
+Like the other readers, they are used inside `setup_system`, after a `domain` block giving at least the cell size and the periodicity:
+
+```yaml title="Usage example"
+setup_system:
+  - domain:
+      cell_size: 6.6 ang
+      periodic: [ true, true, true ]
+      expandable: false
+  - read_lammps_data:
+      file: system.lmp.gz
+```
+
+#### Common parameters
+
+```{ .yaml title="Parameters" .params-block }
+file:             string, required          # Input file. .gz/.bz2/.xz compression is detected from the content.
+read_velocities:  bool, default true        # false: velocities in the file are not parsed, every velocity is set to zero.
+remap_atom:       bool, default false       # true: particle ids follow the order in the file. false: id = file id - 1.
+bounds_mode:      enum, default COMPUTED    # Leave the default: FILE and COMPUTED both use the file cell. DOMAIN keeps the grid size of the domain block.
+species:          optional                  # Declared species. Used to map the file types, see below.
+```
+
+**Types**: a numeric type `t` in the file becomes the species of index `t-1`, in the order of the `species` block. When the file gives a type *name* (an element column, a species symbol, a type label), it is matched to the species names instead, and the reader stops if a name matches no species.
+
+**Periodicity**: the periodic flags of the `domain` block are always used. When the file states its own periodicity (extended XYZ `pbc=`, dump `BOX BOUNDS` flags, HDF5 `pbc`), a warning is printed if it differs from the domain.
+
+**Errors**: a malformed file, an atom type out of range, an atom outside the domain on a non-periodic axis or a missing selected field stop the run on every MPI rank, with the file name and the line number when there is one.
+
+At the end of the read, the operator prints a summary (number of atoms, read and grid insertion times, domain bounds, xform, grid dimensions, generic fields created) that is useful to check that the domain was built as intended.
+
+#### `read_extxyz`
+
+```{ .yaml title="Syntax" .syntax-block }
+read_extxyz:
+  file: <string>
+  fields: [<string>, ...]
+  read_velocities: <bool>
+  remap_atom: <bool>
+```
+
+```{ .yaml title="Parameters" .params-block }
+fields:   list of strings, default []   # Other per-atom properties to store as generic fields. "*" = all of them.
+```
+
+Reads the first frame of an **extended XYZ** file. `Lattice="..."` (the cell) is required. `Properties=` gives the column layout: `pos` for the positions, `species`, `type` or `Z` for the types, `velo` for the velocities and `id` for the atom ids. A `species` block is required: species symbols (or the element of `Z`) are matched to the species names, while a numeric `type` column follows the `t → t-1` rule.
+
+```text title="File format"
+<atom count>
+Lattice="ax ay az bx by bz cx cy cz" pbc="T T T" Properties=species:S:1:pos:R:3:velo:R:3:energy:R:1
+Ta 26.387206 0.025572 26.388695 -0.368630 -1.088121 -0.249563 -8.103715
+...
+```
+
+```yaml title="Usage example"
+read_extxyz:
+  file: Ta_bcc.xyz
+  fields: [ energy ]
+```
+
+!!! note "`read_extxyz` or `read_xyz_file_with_xform`?"
+
+    Both read extended XYZ. `read_extxyz` also reads compressed files, `id`, `type` and `Z` columns and extra properties (`fields`), and reads velocities by default. `read_xyz_file_with_xform` remains available for existing input decks.
+
+#### `read_lammps_data`
+
+```{ .yaml title="Syntax" .syntax-block }
+read_lammps_data:
+  file: <string>
+  atom_style: <string>
+  read_velocities: <bool>
+  remap_atom: <bool>
+```
+
+```{ .yaml title="Parameters" .params-block }
+atom_style:  string, default ""   # Atom style, only needed when the file has no "# <style>" comment after the Atoms keyword.
+```
+
+Reads a **data file**: header (atom and type counts, box bounds, optional `xy xz yz` tilt factors for a triclinic box), `Masses`, `Atoms` and optional `Velocities` sections. The column layout of `Atoms` follows the atom style written as a comment after the keyword (`Atoms # atomic`, `Atoms # full`, ...); without that comment, `atom_style` gives it, otherwise `atomic` or `full` is guessed from the number of columns. Image flags at the end of the atom lines are accepted. Only id, type, positions and velocities are read: other columns (charges, molecule ids, ...) are skipped.
+
+A type label, written as a comment in the `Masses` section (`1 180.95 # Ta`) or given in an `Atom Type Labels` section, is matched to the species names when a `species` block is declared. The `species` block is optional here: without it, type `t` is species `t-1`.
+
+```text title="File format"
+Ta BCC, 1024 atoms
+
+1024 atoms
+1 atom types
+
+0.0 26.4000 xlo xhi
+0.0 26.4000 ylo yhi
+0.0 26.4000 zlo zhi
+
+Masses
+
+1 180.95 # Ta
+
+Atoms # atomic
+
+1 1 26.387206 0.025572 26.388695
+...
+
+Velocities
+
+1 -0.368630 -1.088121 -0.249563
+...
+```
+
+```yaml title="Usage example"
+read_lammps_data:
+  file: Ta_bcc.lmp.gz
+```
+
+#### `read_lammps_dump`
+
+```{ .yaml title="Syntax" .syntax-block }
+read_lammps_dump:
+  file: <string>
+  fields: [<string>, ...]
+  read_velocities: <bool>
+  remap_atom: <bool>
+```
+
+```{ .yaml title="Parameters" .params-block }
+fields:   list of strings, default []   # Other per-atom columns to store as scalar generic fields. "*" = all of them.
+```
+
+Reads the **first frame** of a text dump file. `ITEM: BOX BOUNDS` gives the cell (orthogonal or triclinic) and `ITEM: ATOMS` the column names. A `species` block is required, since a dump does not state the number of types: the `type` column follows the `t → t-1` rule, otherwise an `element` column is matched to the species names.
+
+Positions are taken from the first complete family of columns among `x y z`, `xs ys zs` (scaled, converted to real coordinates), `xu yu zu` (unwrapped, wrapped back into the box) and `xsu ysu zsu`. Velocities come from `vx vy vz`.
+
+```text title="File format"
+ITEM: TIMESTEP
+0
+ITEM: NUMBER OF ATOMS
+1024
+ITEM: BOX BOUNDS pp pp pp
+0.0 26.4000
+0.0 26.4000
+0.0 26.4000
+ITEM: ATOMS id type x y z vx vy vz c_pe
+1 1 26.387206 0.025572 26.388695 -0.368630 -1.088121 -0.249563 -8.1000
+...
+```
+
+```yaml title="Usage example"
+read_lammps_dump:
+  file: Ta_bcc.dump
+  fields: [ c_pe ]
+```
+
+#### `read_hdf5`
+
+```{ .yaml title="Syntax" .syntax-block }
+read_hdf5:
+  file: <string>
+  schema:
+    positions: <path_or_[x, y, z]>
+    velocities: <path_or_[x, y, z]>
+    ids: <path>
+    types: <path>
+    cell: <path>
+    origin: <path>
+    pbc: <path>
+    fields: { <name>: <path>, ... }
+  mpio: <bool>
+  read_velocities: <bool>
+  remap_atom: <bool>
+```
+
+```{ .yaml title="Parameters" .params-block }
+schema:       map, required       # Location of each quantity in the file, see below.
+mpio:         bool, default true  # Every rank reads its share of the atoms with MPI-IO (parallel HDF5 only).
+stream_sink:  bool, default false # Debug / benchmark: read on rank 0 through the text-reader path.
+```
+
+```{ .yaml title="Schema keys" .params-block }
+positions:   required   # One (N,3) dataset, or a list of three (N) datasets [x, y, z].
+velocities:  optional   # Same forms as positions. Read when read_velocities is true.
+ids:         optional   # (N) integers in 1..N. Required unless remap_atom: true (atoms are then numbered in row order).
+types:       optional   # (N) integers, type t is species t-1. Without it, every atom has type 1.
+cell:        required   # 3x3 matrix (rows = cell vectors a, b, c) or (3) diagonal.
+origin:      optional   # (3) cell origin.
+pbc:         optional   # (3) integers, compared with the domain periodicity (warning if different).
+fields:      optional   # { name: path } per-atom datasets (N) or (N,k), stored as generic fields.
+```
+
+Reads atoms from an **HDF5** file whose layout is described by `schema`: each key gives the path of a dataset in the file. `cell`, `origin` and `pbc` can also be attributes, written `object@name` (e.g. `/box@h` is the attribute `h` of the object `/box`). Every per-atom dataset has `N` rows. Atom ids are checked: they must lie in `1..N` and be unique.
+
+With a parallel HDF5 library and `mpio: true`, every MPI rank reads its own slab of rows and inserts the atoms into its own grid; the load balancing that follows in `setup_system` then sends the atoms to their owners, as after any read. Otherwise, rank 0 reads the whole file (with a warning when several ranks run with a serial HDF5 library).
+
+```yaml title="Usage example"
+read_hdf5:
+  file: Ta_bcc.h5
+  schema:
+    positions: /atoms/pos
+    velocities: /atoms/vel
+    ids: /atoms/id
+    types: /atoms/type
+    cell: /box@h
+    origin: /box/origin
+    pbc: /box@pbc
+    fields: { force: /atoms/force }
+```
+
+`read_hdf5` is only available when `exaStamp` is built with HDF5 (see [Atom file readers](../../BuildInstall/cmake_installation.md#atom-file-readers)); otherwise the operator stops with an error message.
+
+#### Generic fields
+
+`read_extxyz`, `read_lammps_dump` and `read_hdf5` can store per-atom quantities that have no slot in the grid (per-atom energies, forces or stresses computed by another code, labels, ...) as generic fields. The field takes the name of the column, and its kind follows the number of components:
+
+| components | generic field |
+|---|---|
+| 1 | scalar |
+| 3 | `Vec3` |
+| 9 | `Mat3` (row major) |
+| other `k` | `k` scalars `name_0` … `name_{k-1}` |
+
+Integer and logical values are stored as doubles. Columns that are not selected are skipped without being parsed, so selecting nothing (the default) costs nothing. A name must be at most 15 characters long and must not be the name of a grid field (`id`, `type`, `vx`, `position`, `velocity`, `force`, ...): the reader stops if such a column is selected by name, and skips it with a message if it comes from `"*"`. A selected name that is not in the file also stops the reader.
+
+!!! warning "Generic fields are only valid right after reading"
+
+    Generic fields can be exchanged with ghost particles, but they are **not moved with the particles**. Load balancing, migration between MPI ranks and the rebuild of the ghost layers move the atoms of the grid without moving the generic field values. After the first of these steps, the values no longer match the atoms. Use fields read from a file within `setup_system`, right after the reader (for instance read → project on a grid → write), not during the time integration.
+
+    `ghost_update_opt` copies the generic fields of owner particles to their ghosts, and `update_opt_from_ghost` adds the ghost values back into their owners. The `opt_fields` list of regular expressions selects the fields. These operators only exchange values that are valid on the owners, so they cannot repair a field read from a file after the particles have moved. A quantity needed during the run must be recomputed from the grid fields, and then exchanged:
+
+    ```yaml
+    - ghost_update_opt: { opt_fields: [ "my_field" ] }
+    ```
+
 ### Flexible molecules
 
 Inputs for flexible molecules include `config_molecule.msp`, which sets the molecule-specific neighbor lists, force
