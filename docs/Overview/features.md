@@ -85,7 +85,7 @@ icon: material/feature-search
 
     ---
 
-    Coupling of the atomic system with an electronic temperature field defined on the simulation grid, with electron-ion energy exchange, electronic heat diffusion and electronic-temperature dependent SNAP potentials.
+    Coupling of the atomic system with an electronic temperature field defined on the simulation grid, with electron-ion energy exchange and electronic heat diffusion.
 
     [:octicons-arrow-right-24: Ensembles & Constraints](../User/H_EnsemblesConstraints/index.md)
 
