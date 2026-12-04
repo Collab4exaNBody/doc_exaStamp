@@ -439,6 +439,7 @@ lattice_molecule:
   templates:
     - name: TATB                 # molecule name
       file: tatb.mol2            # or atoms: [ [ species, x, y, z ], ... ]
+      species_key: name          # mol2 atom name column = species
 ```
 
 - **Cell**: lengths in Å and angles in degrees when no unit is given; angles default to 90°. `a` is along x and `b`
@@ -477,7 +478,7 @@ Template keys:
 | `atoms` | inline atoms, `[ species, x, y, z ]` or `[ species, x, y, z, charge ]`. |
 | `file` | template file instead of `atoms`: `.mol`/`.sdf` (MDL V2000, element symbols) or `.mol2` (Tripos), cartesian coordinates in Å. |
 | `coordinates` | `cartesian` (default) or `fractional` (inline atoms only). |
-| `species_key` | `.mol2` column giving the species: `type` (default), `name` or `element`. |
+| `species_key` | `.mol2` column giving the species: `type` (default), `name` or `element`. The type column holds SYBYL types (`C.ar`, `N.pl3`, `O.2`, `H`) that visualisation tools read as `element.hybridization`: to keep the file standard, put the species names in the atom name column and use `name`. |
 | `species_map` | map from the file key to a species, e.g. `{ C.ar: Cno2, H: H }`. |
 | `species` | list of species names, one per atom, overriding the file. Needed when atoms of one element have several species. |
 | `bonds` | 1-based pairs `[ [1,2], [1,6], ... ]`, or `auto`. Default: bonds of the file, `auto` for inline atoms. |
@@ -507,7 +508,8 @@ Template keys:
           repeat: [ 4, 4, 1 ]
           templates:
             - name: TATB
-              file: tatb.mol2
+              file: tatb.mol2        # SYBYL atom types, species names in the atom name column
+              species_key: name
               charges: template
       - molecule_force_field
     ```
