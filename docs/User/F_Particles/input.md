@@ -8,6 +8,9 @@ Particles can be created in a simulation two ways: replicated from a crystal lat
 
 ## **Built-in particle creation**
 
+For molecular crystals (flexible molecules, space group and molecule templates), see
+[`lattice_molecule`](#lattice_molecule).
+
 ### `lattice` and `bulk_lattice`
 
 ```{ .yaml title="Syntax: lattice" .syntax-block }
@@ -373,12 +376,31 @@ operators and restart files, and provides `replicate_molecule_domain` (see below
 
 ```yaml
 read_fatomes_mol:
-  filename: required     # FAtomes file : species, force field, cell, positions, velocities, bonds, pair weights.
-  stampinput: optional   # DONNEES file : reaction field and long range correction settings.
+  filename: required               # FAtomes file : species, force field, cell, positions, velocities, bonds, pair weights.
+  stampinput: optional             # DONNEES file : reaction field and long range correction settings.
+  reaction_field: optional         # instead of the DONNEES file : { epsilon: 2.2, rc: 12.5 ang, self_pairs: false }
+  long_range_correction: false     # long range correction of the pair energy and virial.
 ```
 
 Reads a complete flexible-molecule system, force field included. Positions outside the cell are wrapped along
 periodic axes. Molecules are numbered from the bonds (`idmol` field, see `molecule_numbering`).
+
+The DONNEES file is optional: the reaction field and the long range correction can be given in the input file.
+`reaction_field` adds the reaction field to every pair (pairs without pair potential get a reaction-field-only
+potential); `rc` defaults to the largest LJ/Exp6 cutoff and `self_pairs` to `false`. `reaction_field` and
+`stampinput` are exclusive. Without either there is no reaction field, and without `long_range_correction: true` (or
+`CorrectionVdwLongueDistance 1` in the DONNEES file) no long range correction. The DONNEES keys read are
+`ReactionField`, `ReactionField_epsilon`, `ReactionField_rc` (in m, negative for the largest LJ/Exp6 cutoff),
+`ReactionField_selfpairs` and `CorrectionVdwLongueDistance`; a DONNEES file that cannot be opened is an error.
+
+!!! example "FAtomes without DONNEES file"
+
+    ```yaml
+    - read_fatomes_mol:
+        filename: "FAtomes_tatb_condensed"
+        reaction_field: { epsilon: 2.2, rc: 12.5 ang }
+        long_range_correction: true
+    ```
 
 #### `read_xyz_molecules`
 
@@ -400,6 +422,97 @@ per atom:
 `b1` to `b5` are the ids of bonded atoms (`-1` for none, 4 bonds at most) and positions are in Å. The molecule id
 column is not used: molecules are numbered from the bonds. `scripts/python/fatomes_to_yaml.py --xyz` writes a system
 read from an FAtomes file in this format, with its force field.
+
+#### `lattice_molecule`
+
+Builds a molecular crystal from the cell parameters, the space group and molecule templates, then repeats the unit
+cell. The domain (triclinic cell and grid) is computed: only `cell_size` and the periodicity (periodic in the 3
+directions) come from the `domain` operator. Give the force field with
+[`molecule_force_field`](../G_ForceFields/Intramolecular/index.md) after it.
+
+```yaml
+lattice_molecule:
+  cell: { a: 9.01 ang, b: 9.03 ang, c: 6.81 ang, alpha: 108.6 degree, beta: 91.8 degree, gamma: 120.0 degree }
+  space_group: P-1               # or symmetry_operations: [ "x,y,z", "-x,-y,-z" ]
+  repeat: [ 4, 4, 4 ]            # unit cells along a, b, c
+  symmetry_tolerance: 0.1        # ang, see special positions below
+  templates:
+    - name: TATB                 # molecule name
+      file: tatb.mol2            # or atoms: [ [ species, x, y, z ], ... ]
+```
+
+- **Cell**: lengths in Å and angles in degrees when no unit is given; angles default to 90°. `a` is along x and `b`
+  in the xy plane: cartesian template coordinates are in this frame.
+- **Symmetry**: `space_group` takes a name from the table below (spaces and `_` are ignored: `P 21/n`, `P2_1/n` and
+  `P 1 21/n 1` are the same group), `symmetry_operations` any list of operations written as in CIF files
+  (`-x+1/2,y+1/2,-z+1/2`). The operations are checked to form a group (identity included, closed modulo lattice
+  translations), which catches typing errors.
+
+    | Space group | Operations | Space group | Operations |
+    |---|---|---|---|
+    | `P1` | 1 | `P21212` | 4 |
+    | `P-1` | 2 | `P212121` | 4 |
+    | `P21` (unique axis b) | 2 | `Pca21` | 4 |
+    | `Cc` | 4 | `Pna21` | 4 |
+    | `P2/c` | 4 | `Pbca` | 8 |
+    | `P21/c`, `P21/n`, `P21/a` | 4 | `Fdd2` | 16 |
+    | `C2/c` | 8 | `P-421c` | 8 |
+
+    Standard settings, with unique axis b for monoclinic groups. For another group or setting, give the operations.
+
+- **Unit cell content**: each symmetry operation is applied to each template; the image keeps the molecule whole and
+  is translated so that its centre (mean of the fractional coordinates) is in the unit cell. Every image is a
+  molecule (dense `idmol`, numbered by unit cell, then image), atom ids are numbered by unit cell (c fastest), then
+  molecule, then template atom.
+- **Special positions**: give the whole molecule. An image whose atoms all coincide (same species, closer than
+  `symmetry_tolerance`) with an existing molecule is dropped: in `P21/n`, a centrosymmetric molecule centred on an
+  inversion centre appears twice per cell instead of four times. An image that only partly overlaps another molecule
+  is an error. The number of molecules per cell (Z) of each template is printed.
+
+Template keys:
+
+| Key | Description |
+|---|---|
+| `name` | molecule name (required). |
+| `atoms` | inline atoms, `[ species, x, y, z ]` or `[ species, x, y, z, charge ]`. |
+| `file` | template file instead of `atoms`: `.mol`/`.sdf` (MDL V2000, element symbols) or `.mol2` (Tripos), cartesian coordinates in Å. |
+| `coordinates` | `cartesian` (default) or `fractional` (inline atoms only). |
+| `species_key` | `.mol2` column giving the species: `type` (default), `name` or `element`. |
+| `species_map` | map from the file key to a species, e.g. `{ C.ar: Cno2, H: H }`. |
+| `species` | list of species names, one per atom, overriding the file. Needed when atoms of one element have several species. |
+| `bonds` | 1-based pairs `[ [1,2], [1,6], ... ]`, or `auto`. Default: bonds of the file, `auto` for inline atoms. |
+| `connectivity` | instead of `bonds`: ordered list of the 1-based neighbours of each atom, `[ [6,2,7], [3,1,16], ... ]`. |
+| `bond_tolerance` | `auto` bonds: atoms closer than `bond_tolerance` × (sum of covalent radii) are bonded (default 1.15). Needs the atomic number of the species (`z`) or element symbols in the file. |
+| `charges` | `species` (default: charges of the species) or `template` (charges of `atoms` or of the `.mol2` file). |
+| `reactivity` | polymerisation reactivity of each atom (`ACCEPTEUR`, `DONNEUR`, `GRAINE`, `INERTE`, ...), see [polymerisation](../G_ForceFields/Intramolecular/polymerisation.md). |
+
+!!! warning "Neighbour order and improper torsions"
+
+    The atoms of an improper torsion are taken in the order of the neighbours of its central atom. With `bonds` (or a
+    template file), neighbours come in the order of the bond list; `connectivity` sets the order explicitly. To
+    reproduce a system read from an FAtomes or `read_xyz_molecules` file, use `connectivity` with the same neighbour
+    order as the file, otherwise the improper energies can differ.
+
+!!! example "TATB crystal"
+
+    ```yaml
+    includes:
+      - config_molecule.msp
+      - tatb_ff.cfg                  # species and molecule_force_field
+    setup_system:
+      - domain: { cell_size: 8.0 ang, periodic: [ true, true, true ], expandable: false }
+      - lattice_molecule:
+          cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+          space_group: P-1
+          repeat: [ 4, 4, 1 ]
+          templates:
+            - name: TATB
+              file: tatb.mol2
+              charges: template
+      - molecule_force_field
+    ```
+
+    Complete cases: `data/regression_new/flexible_molecule/lattice_molecule`.
 
 #### Flexible molecule tools
 
