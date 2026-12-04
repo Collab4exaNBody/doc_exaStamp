@@ -425,8 +425,8 @@ read from an FAtomes file in this format, with its force field.
 
 #### `lattice_molecule`
 
-Builds a molecular crystal from the cell parameters, the space group and molecule templates, then repeats the unit
-cell. The domain (triclinic cell and grid) is computed: only `cell_size` and the periodicity (periodic in the 3
+Builds a molecular crystal from the cell parameters, the space group and molecule templates, or from a CIF file
+(see [below](#from-a-cif-file)), then repeats the unit cell. The domain (triclinic cell and grid) is computed: only `cell_size` and the periodicity (periodic in the 3
 directions) come from the `domain` operator. Give the force field with
 [`molecule_force_field`](../G_ForceFields/Intramolecular/index.md) after it.
 
@@ -515,6 +515,51 @@ Template keys:
     ```
 
     Complete cases: `data/regression_new/flexible_molecule/lattice_molecule`.
+
+##### From a CIF file
+
+With `cif`, the cell, the symmetry and the atoms come from a CIF file (crystallographic information file), instead of
+`cell`, `space_group` / `symmetry_operations` and `templates`:
+
+```yaml
+lattice_molecule:
+  cif:
+    file: tatb.cif
+    name: TATB                   # molecule name of all the molecules
+    species_map: { C1: Cno2, C2: Cnh2, N1: No2, O1: O, H1: H, ... }
+  repeat: [ 4, 4, 1 ]
+```
+
+| Key | Description |
+|---|---|
+| `file` | CIF file (required). |
+| `name` | molecule name (required). |
+| `block` | data block (`data_<block>`), default: the first block. |
+| `species_key` | site column giving the species: `label` (default, `C1`, `N2`, ...) or `symbol` (element, `C`, `N`, ...). |
+| `species_map` | map from label (or symbol) to species, e.g. `{ C1: Cno2, C2: Cnh2 }`. Without it, labels (or symbols) must be species names. |
+| `bond_tolerance` | atoms closer than `bond_tolerance` × (sum of covalent radii) are bonded (default 1.15). |
+
+- **Read from the file**: `_cell_length_*` and `_cell_angle_*` (standard uncertainties such as `8.900(2)` are
+  accepted), the symmetry operations (`_space_group_symop_operation_xyz` or `_symmetry_equiv_pos_as_xyz`; if they are
+  not listed, the space group name `_space_group_name_H-M_alt` or `_symmetry_space_group_name_H-M` is looked up in
+  the table above), and the `atom_site` loop (label, type symbol, fractional coordinates).
+- **Molecules**: the sites of the asymmetric unit are expanded by symmetry. Images closer than `symmetry_tolerance`
+  are one atom, so a molecule on a special position may be given by part of its atoms (half a molecule on an
+  inversion centre). Atoms are then bonded by covalent radii, across periodic boundaries, and each group of bonded
+  atoms is a molecule, made whole and centred in the unit cell. The number of sites, unit cell atoms and molecules
+  is printed.
+- **Neighbour order** (see the warning above): the atoms of a molecule, and the neighbours of each atom, are ordered
+  by site (order of the file), then by symmetry operation.
+- **Charges** are those of the species.
+- **Not supported** (error): disordered sites (occupancy below 1, disorder groups: keep one component), molecules
+  bonded to their own periodic images (polymeric or framework crystals). Hydrogen atoms must be in the file: X-ray
+  structures sometimes omit them.
+
+!!! tip "Precision of the coordinates"
+
+    CIF files usually give 4 to 5 decimals. A system built from them differs from one built with more precise
+    coordinates (for instance a template file) by about 1e-4 Å, which is enough to change a trajectory after a few
+    hundred steps.
 
 #### Flexible molecule tools
 
