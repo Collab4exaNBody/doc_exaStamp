@@ -380,6 +380,7 @@ read_fatomes_mol:
   stampinput: optional             # DONNEES file : reaction field and long range correction settings.
   reaction_field: optional         # instead of the DONNEES file : { epsilon: 2.2, rc: 12.5 ang, self_pairs: false }
   long_range_correction: false     # long range correction of the pair energy and virial.
+  force_field_only: false          # true : species and force field only, no atom created, domain unchanged.
 ```
 
 Reads a complete flexible-molecule system, force field included. Positions outside the cell are wrapped along
@@ -392,6 +393,11 @@ potential); `rc` defaults to the largest LJ/Exp6 cutoff and `self_pairs` to `fal
 `CorrectionVdwLongueDistance 1` in the DONNEES file) no long range correction. The DONNEES keys read are
 `ReactionField`, `ReactionField_epsilon`, `ReactionField_rc` (in m, negative for the largest LJ/Exp6 cutoff),
 `ReactionField_selfpairs` and `CorrectionVdwLongueDistance`; a DONNEES file that cannot be opened is an error.
+
+With `force_field_only: true`, only the species and the force field (with the reaction field and long range
+correction settings) are read: no atom is created and the domain is not changed. The system is then built by another
+operator, typically [`lattice_molecule`](#lattice_molecule) with a molecule of the same FAtomes file as template (see
+the example there).
 
 !!! example "FAtomes without DONNEES file"
 
@@ -476,7 +482,9 @@ Template keys:
 |---|---|
 | `name` | molecule name (required). |
 | `atoms` | inline atoms, `[ species, x, y, z ]` or `[ species, x, y, z, charge ]`. |
-| `file` | template file instead of `atoms`: `.mol`/`.sdf` (MDL V2000, element symbols) or `.mol2` (Tripos), cartesian coordinates in Å. |
+| `file` | template file instead of `atoms`: `.mol`/`.sdf` (MDL V2000, element symbols), `.mol2` (Tripos), or Stamp FAtomes file; cartesian coordinates. |
+| `format` | `mol`, `sdf`, `mol2` or `fatomes`. Default: from the extension, `fatomes` for file names starting with `FAtomes`. |
+| `molecule` | FAtomes file holding several molecules: index of the molecule to use (molecules numbered from the bonds, in increasing order of their smallest atom id, as `idmol` with `read_fatomes_mol`). |
 | `coordinates` | `cartesian` (default) or `fractional` (inline atoms only). |
 | `species_key` | `.mol2` column giving the species: `type` (default), `name` or `element`. The type column holds SYBYL types (`C.ar`, `N.pl3`, `O.2`, `H`) that visualisation tools read as `element.hybridization`: to keep the file standard, put the species names in the atom name column and use `name`. |
 | `species_map` | map from the file key to a species, e.g. `{ C.ar: Cno2, H: H }`. |
@@ -484,7 +492,7 @@ Template keys:
 | `bonds` | 1-based pairs `[ [1,2], [1,6], ... ]`, or `auto`. Default: bonds of the file, `auto` for inline atoms. |
 | `connectivity` | instead of `bonds`: ordered list of the 1-based neighbours of each atom, `[ [6,2,7], [3,1,16], ... ]`. |
 | `bond_tolerance` | `auto` bonds: atoms closer than `bond_tolerance` × (sum of covalent radii) are bonded (default 1.15). Needs the atomic number of the species (`z`) or element symbols in the file. |
-| `charges` | `species` (default: charges of the species) or `template` (charges of `atoms` or of the `.mol2` file). |
+| `charges` | `species` (charges of the species) or `template` (charges of `atoms`, of the `.mol2` file or of the FAtomes file). Default: `template` for FAtomes files (individual charges of the file, as `read_fatomes_mol`), `species` otherwise. |
 | `reactivity` | polymerisation reactivity of each atom (`ACCEPTEUR`, `DONNEUR`, `GRAINE`, `INERTE`, ...), see [polymerisation](../G_ForceFields/Intramolecular/polymerisation.md). |
 
 !!! warning "Neighbour order and improper torsions"
@@ -515,6 +523,35 @@ Template keys:
     ```
 
     Complete cases: `data/regression_new/flexible_molecule/lattice_molecule`.
+
+##### Force field and molecule from an FAtomes file
+
+An FAtomes file can provide both the force field and the molecule: `read_fatomes_mol` with `force_field_only: true`
+reads the species and the force field, and the file is the molecule template of `lattice_molecule`. The atom types
+of the file (`nom`) are the species, the bonds and their neighbour order come from the `Zmatrice` section (so
+improper torsions are those of a `read_fatomes_mol` run), charges from the file (individual changes included) and
+the reactivity from the `Reactivite` section if any. The molecule is made whole with the cell of the file. Its
+cartesian coordinates must be in the frame of the crystal cell (a along x, b in the xy plane), as for the other
+template files.
+
+```yaml
+setup_system:
+  - domain: { cell_size: 8.0 ang, periodic: [ true, true, true ], expandable: false }
+  - read_fatomes_mol:
+      filename: "FAtomes_tatb_condensed"
+      stampinput: "DONNEES_tatb_condensed"
+      force_field_only: true
+  - lattice_molecule:
+      cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+      space_group: P-1
+      repeat: [ 4, 4, 1 ]
+      templates:
+        - { name: TATB, file: FAtomes_tatb_condensed, molecule: 0 }   # molecule 0 of the 2 of the file
+```
+
+No `molecule_force_field` is needed. With a single-molecule file in a P1 cell equal to the cell of the file, this
+gives the same system as reading the file with `read_fatomes_mol` (case
+`physics_regression/molecule_tatb_gas_fatomes_lattice`).
 
 ##### From a CIF file
 
