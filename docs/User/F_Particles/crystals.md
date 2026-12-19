@@ -350,14 +350,16 @@ Runs that lose atoms to `min_distance` are listed apart (not comparable). Relax 
 
 ### `polycrystal`
 
-Splits an orthorhombic box into grains with a tessellation, and fills each grain with the crystal in its own
-orientation. The lattice of each grain is anchored at its seed: a grain that crosses a periodic face is a whole
-crystal.
+Splits a box into grains with a tessellation, and fills each grain with the crystal in its own orientation. The
+lattice of each grain is anchored at its seed: a grain that crosses a periodic face is a whole crystal. The box is
+either a new orthorhombic box (`size`), or, with `append`, the domain already declared, orthorhombic or triclinic,
+empty or not.
 
 ```{ .yaml title="Syntax" .syntax-block }
 polycrystal:
   crystal: <map>
   size: [<float>, <float>, <float>]
+  append: <bool>
   tessellation:
     type: <string>
     grains: <int>
@@ -381,11 +383,12 @@ polycrystal:
 
 ```{ .yaml title="Parameters" .params-block }
 crystal:        map, required          # The crystal of the grains, as oriented_lattice.
-size:           Vec3d, required        # Box lengths (ang). Periodicity from the domain operator.
+size:           Vec3d                  # Box lengths (ang), from the origin. Periodicity from the domain operator. Required, unless append.
+append:         bool, default false    # Keep the domain and the existing particles: the grains tile the domain (inside region), new atoms get the next ids.
 tessellation:   map, required          # How the box is split into grains (table below).
 orientations:   string or map, default random # Orientation distribution (table below).
 seed:           int, default 0         # Random seed of the seeds, radii and orientations.
-min_distance:   float, default 0       # Of two atoms of different grains closer than this (ang), the one of the higher grain index is not created.
+min_distance:   float, default 0       # Of two atoms of different grains closer than this (ang), the one of the higher grain index is not created. With append, also a new atom closer than this to an existing atom.
 merge:          bool, default false    # With min_distance: the kept atom moves to the middle of the pair.
 grain_file:     string, optional       # CSV file with one line per grain.
 region:         string, optional       # Only the atoms inside this region are created.
@@ -398,10 +401,10 @@ Tessellations:
 | `voronoi` (default) | Voronoi cells of random seeds | `grains` or `grain_size` (equivalent sphere diameter), `min_seed_distance` |
 | `laguerre` | power diagram of random seeds with weights w = r², r lognormal: a spread of grain sizes | `grains` or `grain_size`, `radius_sigma` (default 0.3), `min_seed_distance` |
 | `regular` | seeds on an arrangement of `grid` cells | `arrangement`: `sc` (cubes), `bcc` (truncated octahedra), `fcc` (rhombic dodecahedra), `hex` (hexagonal columns, `grid: [nx, ny]`, needs `columnar`); `grid`; `jitter` (fraction of the spacing, default 0) |
-| `explicit` | given seeds | `seeds` (ang), and `weights` (ang²) or `radii` (ang) for a Laguerre diagram |
+| `explicit` | given seeds | `seeds` (ang, physical positions), and `weights` (ang²) or `radii` (ang) for a Laguerre diagram |
 
 `columnar: true` measures distances in the xy plane only: the grains are columns along z, and `grain_size` is the
-equivalent circle diameter. Choose the box height as a multiple of the lattice period of the grains along z (for
+equivalent circle diameter. In a triclinic domain, the third box vector must be along z. Choose the box height as a multiple of the lattice period of the grains along z (for
 example with a fiber texture along z): a columnar grain is not periodic along z otherwise, and the log tells how
 many grains are not.
 
@@ -427,6 +430,13 @@ spread, or a set of low-angle boundaries with `near`.
 - **Ids** are dense and grain by grain: grain k has the ids after those of the grains before it, so that a grain is
   an id range (in `grain_file`). They do not depend on the number of MPI processes, and the generated system does not
   either.
+- **In an existing domain** (`append: true`): the domain comes from the `domain` operator (an empty box, with
+  `xform` for a triclinic cell) or from a previous builder (a slab of `oriented_lattice`, a `lattice`...). The
+  tessellation covers the whole domain with its periodicity, and `region` keeps the atoms inside a region: a
+  polycrystal next to a single crystal, a layer on a substrate. `grains` counts the grains of the whole domain, so
+  prefer `grain_size`, which keeps the grain size whatever the region. Grains outside the region are empty (the log
+  counts them). The region boundary is a sharp cut, and `min_distance` removes the new atoms too close to the
+  existing ones. The new ids follow the existing ones.
 - **Performance**: every process builds only its own part of the box (with a halo for `min_distance`). 430 000 atoms
   (24 grains in a 200 Å box) take 0.35 s on one core.
 
@@ -471,6 +481,53 @@ Grains           = 8, atoms per grain 1328 to 2939, equivalent sphere diameter 3
 Boundaries       = 1515 atom(s) closer than 2 ang to an atom of a lower grain, not created
 grain   seed (ang)                         phi1    Phi   phi2   atoms
     0      50.77    53.99    41.17         275.8  100.1  311.9    2066
+```
+
+```yaml title="Usage example: polycrystal filling a triclinic domain"
+setup_system:
+  - domain:
+      cell_size: 6 ang
+      grid_dims: [ 8, 8, 8 ]
+      bounds: [ [ 0 ang, 0 ang, 0 ang ], [ 48 ang, 48 ang, 48 ang ] ]
+      xform: [ [ 1, 0.3, 0.2 ], [ 0, 0.95, 0.1 ], [ 0, 0, 0.9 ] ]
+      periodic: [ true, true, true ]
+      expandable: false
+  - polycrystal:
+      append: true
+      crystal: { structure: FCC, a: 3.615 ang, types: [ Cu ] }
+      tessellation: { type: voronoi, grains: 6 }
+      seed: 3
+      min_distance: 2.0 ang
+      merge: true
+```
+
+```yaml title="Usage example: polycrystal on a Cu (111) single crystal"
+setup_system:
+  - domain: { cell_size: 8 ang, periodic: [ true, true, true ], expandable: false }
+  - oriented_lattice:
+      crystal: { structure: FCC, a: 3.615 ang, types: [ Cu ] }
+      orientation: { plane: [ 1, 1, 1 ], x_direction: [ 1, -1, 0 ] }
+      size: [ 40 ang, 40 ang, 15 ang ]
+      termination: auto
+      extension: 30 ang                        # room for the polycrystal
+  - particle_regions:
+      - TOP:
+          bounds: [ [ -1000 ang, -1000 ang, 16 ang ], [ 1000 ang, 1000 ang, 1000 ang ] ]
+  - polycrystal:
+      append: true
+      crystal: { structure: FCC, a: 3.615 ang, types: [ Cu ] }
+      tessellation: { type: voronoi, grain_size: 20 ang }
+      seed: 5
+      min_distance: 2.0 ang                    # also from the atoms of the slab
+      region: TOP
+```
+
+With `append`, the log also gives the ids and the atoms removed against the existing ones:
+
+```text
+Box              = 40.8991 x 40.8991 x 45.3371 ang, angles 90 60 60 degree (triclinic), periodic true,true,true, the declared domain
+Append           = 2127 atoms after 1536 existing atoms : ids from 1536
+Overlaps         = 77 atom(s) closer than 2 ang to an existing atom, not created
 ```
 
 Complete cases: `data/regression_new/lattice/polycrystal_*.msp`. The grains can be checked with
