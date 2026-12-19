@@ -9,7 +9,9 @@ Particles can be created in a simulation two ways: replicated from a crystal lat
 ## **Built-in particle creation**
 
 For molecular crystals (flexible molecules, space group and molecule templates), see
-[`lattice_molecule`](#lattice_molecule).
+[`lattice_molecule`](#lattice_molecule), and for random molecular phases [`insert_molecules`](#insert_molecules).
+Atomic crystals in any orientation, surfaces, bicrystals and grain boundaries (`oriented_lattice`) and polycrystals
+(`polycrystal`) are described in [Crystals, interfaces and polycrystals](crystals.md).
 
 ### `lattice` and `bulk_lattice`
 
@@ -432,7 +434,9 @@ read from an FAtomes file in this format, with its force field.
 #### `lattice_molecule`
 
 Builds a molecular crystal from the cell parameters, the space group and molecule templates, or from a CIF file
-(see [below](#from-a-cif-file)), then repeats the unit cell. The domain (triclinic cell and grid) is computed: only `cell_size` and the periodicity (periodic in the 3
+(see [below](#from-a-cif-file)), then repeats the unit cell, or an oriented supercell (`orientation`, `supercell`,
+`size`, `termination`, `extension`), and builds bicrystals and interfaces (`bicrystal`, `append`, `match`, `gap`,
+`layers`, `min_distance`, `region`): see [below](#orientation-surfaces-and-bicrystals). The domain (triclinic cell and grid) is computed: only `cell_size` and the periodicity (periodic in the 3
 directions) come from the `domain` operator. Give the force field with
 [`molecule_force_field`](../G_ForceFields/Intramolecular/index.md) after it.
 
@@ -597,6 +601,133 @@ lattice_molecule:
     CIF files usually give 4 to 5 decimals. A system built from them differs from one built with more precise
     coordinates (for instance a template file) by about 1e-4 Å, which is enough to change a trajectory after a few
     hundred steps.
+
+##### Orientation, surfaces and bicrystals
+
+`lattice_molecule` takes the keys of `oriented_lattice` that orient the crystal and build interfaces:
+[orientation, supercell, size, termination and extension](crystals.md#orientation-and-supercell),
+[bicrystal, and append with match, origin, gap, layers, min_distance and region](crystals.md#bicrystals-and-interfaces).
+For molecules:
+
+- **`termination: auto`** puts the faces on the plane that crosses the fewest molecules, then on the one farthest
+  from any atom (molecules are kept whole). `termination` takes `none`, `auto` or a fraction of A3.
+- **`bicrystal`** gives the second crystal by its `cell` (required; the symmetry and templates are those of the call).
+  `layers` and `gap` need the same crystal in both grains.
+- **`match`** strains the molecule centres by the printed principal strains and rotates each molecule rigidly by the
+  twist: molecules are not deformed.
+- **`min_distance`** skips a molecule that has an atom closer than this to an atom already there; **`region`** keeps the
+  molecules whose centre is inside. The appended molecules get the next atom ids, `idmol` and molecule types.
+
+```yaml title="Usage example: (1-10) slab of TATB with 20 ang of vacuum"
+lattice_molecule:
+  cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+  space_group: P-1
+  orientation: { plane: [ 1, -1, 0 ] }
+  size: [ 30 ang, 30 ang, 30 ang ]
+  termination: auto
+  extension: 20 ang
+  templates:
+    - { name: TATB, file: FAtomes_tatb_pb_templates, molecule: 0 }
+```
+
+!!! example "TATB (001) / (1-10) molecular bicrystal"
+
+    ```yaml
+    - lattice_molecule:
+        cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+        space_group: P-1
+        orientation: { plane: [ 0, 0, 1 ] }
+        bicrystal:
+          cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+          plane: [ 1, -1, 0 ]
+          max_strain: 0.01
+          min_length: 30 ang
+          max_length: 60 ang
+          layers: 2
+          gap: 3 ang
+        repeat: [ 1, 1, 3 ]
+        termination: auto
+        templates:
+          - { name: TATB, file: FAtomes_tatb_pb_templates, molecule: 0 }
+    - lattice_molecule:
+        append: true
+        cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+        space_group: P-1
+        orientation: { plane: [ 1, -1, 0 ] }
+        termination: auto
+        match: { max_strain: 0.01, max_index: 12 }
+        gap: 3 ang
+        layers: 2
+        min_distance: 2.2 ang
+        templates:
+          - { name: TATB, file: FAtomes_tatb_pb_templates, molecule: 0 }
+    ```
+
+    Cases `data/regression_new/flexible_molecule/lattice_molecule/tatb_bicrystal_{match,parallel,directions}.msp`.
+
+#### `insert_molecules`
+
+Inserts molecules at random positions and orientations in the domain or in a region: liquids, melts, monomers
+around a crystal. The domain and the existing particles are kept; new molecules get the next atom and molecule ids.
+
+```{ .yaml title="Syntax" .syntax-block }
+insert_molecules:
+  templates: [<map>, ...]
+  fractions: [<float>, ...]
+  count: <int>
+  density: <float>
+  min_distance: <float>
+  max_attempts: <int>
+  seed: <int>
+  rotation: <string>
+  region: <string>
+```
+
+```{ .yaml title="Parameters" .params-block }
+templates:     list, required          # Molecule templates, as in lattice_molecule (inline atoms, .mol, .mol2, FAtomes molecule).
+fractions:     list, optional          # Number fraction of each template (default: equal).
+count:         int, optional           # Number of molecules to insert.
+density:       float, optional         # Instead of count: mass density over the region (g/cm^3 for a plain number, or with a unit: 830 kg/m^3).
+min_distance:  float, default 2.0 ang  # Smallest distance between an inserted atom and any other atom.
+max_attempts:  int, default 1000       # Random trials per molecule before it is given up.
+seed:          int, default 0          # Random seed: the same seed gives the same system on any number of processes.
+rotation:      string, default random  # random (uniform random orientation of each molecule) or none.
+region:        string, optional        # Molecule centres are drawn in this region (or boolean expression of regions).
+```
+
+Each molecule is placed by random sequential insertion: a centre drawn in the domain (kept if it is in the region), a
+random rotation, and the molecule is accepted if none of its atoms is closer than `min_distance` to another atom,
+periodic images included. The number inserted and the density reached are printed. A random insertion reaches
+about 60 % of a liquid density (jamming): compress afterwards (NPT) to the target density.
+
+!!! example "TATB crystal and a polybutadiene melt"
+
+    ```yaml
+    setup_system:
+      - particle_regions:
+          - MELT:
+              bounds: [ [ -1000 ang, -1000 ang, 27.6 ang ], [ 1000 ang, 1000 ang, 60.4 ang ] ]
+      - domain: { cell_size: 8. ang, periodic: [ true, true, true ], expandable: false }
+      - read_fatomes_mol: { filename: "FAtomes_tatb_pb_templates", stampinput: "DONNEES_tatb_pb_templates", force_field_only: true }
+      - lattice_molecule:
+          cell: { a: 8.900 ang, b: 8.937 ang, c: 6.947 ang, alpha: 111.3 degree, beta: 86.7 degree, gamma: 120.0 degree }
+          space_group: P-1
+          orientation: { plane: [ 0, 0, 1 ] }
+          repeat: [ 4, 4, 4 ]
+          termination: auto
+          extension: 40. ang
+          templates:
+            - { name: TATB, file: FAtomes_tatb_pb_templates, molecule: 0 }
+      - insert_molecules:
+          templates:
+            - { name: PB, file: FAtomes_tatb_pb_templates, molecule: 1 }
+          region: MELT
+          density: 0.45
+          min_distance: 2.0 ang
+          seed: 2026
+    ```
+
+    Cases `data/regression_new/flexible_molecule/lattice_molecule/{tatb_pb_interface,pb_insert_density}.msp`.
 
 #### Flexible molecule tools
 
