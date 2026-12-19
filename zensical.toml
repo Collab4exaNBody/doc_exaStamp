@@ -61,6 +61,7 @@ nav = [
             "User/F_Particles/index.md",
             "User/F_Particles/species.md",
             "User/F_Particles/input.md",
+            "User/F_Particles/crystals.md",
             "User/F_Particles/setters.md",
             "User/F_Particles/analysis.md",
             "User/F_Particles/output.md",
@@ -236,6 +237,12 @@ extra_css = [
     "styles/extra_styles.css"
 #    "styles/extra.css"
 ]
+
+# Version (branch) selector: the published site has one folder per branch and a
+# versions.json at its root, built by scripts/build_versions.sh.
+[project.extra.version]
+provider = "mike"
+default = "main"
 
 [project.theme]
 features = [

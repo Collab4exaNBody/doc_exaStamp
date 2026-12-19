@@ -2,12 +2,19 @@ name: Documentation
 on:
   push:
     branches:
-      - master
       - main
+      - doc-aio
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+env:
+  # Published branches, one site each; the first one is the default version.
+  DOC_BRANCHES: "main doc-aio"
 jobs:
   deploy:
     environment:
@@ -17,13 +24,15 @@ jobs:
     steps:
       - uses: actions/configure-pages@v5
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: 3.x
       - run: pip install zensical
-      - run: zensical build --clean 
+      - run: bash scripts/build_versions.sh public
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: public
       - uses: actions/deploy-pages@v4
         id: deployment

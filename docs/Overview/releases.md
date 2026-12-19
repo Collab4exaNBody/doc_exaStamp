@@ -44,7 +44,7 @@ Please note that each version of **exaStamp** is compatible with a stable versio
 
     - **Unified descriptor computation for SNAP, POD, MTP and k2b**: per-atom descriptors and their derivatives, global energy/force/virial design matrices for fitting, text or `.npy` output, and loops over a database of configurations.
     - **MTP potential** (`mtp_init`, `mtp_force`).
-    - **Double precision SNAP force operator** (`snap_force_fp64`) and **electronic-temperature dependent SNAP coefficients** (`snap_ttm_coefficients`).
+    - **Double precision SNAP force operator** (`snap_force_fp64`).
     - **Fast global virial** computation from the forces (`compute_sum_fdotr`).
     - **Long-range electrostatics rewrite**: Ewald and PPPM (`coulombic_ewald_*`, `coulombic_pppm*`) with triclinic cells, slab correction, distributed or replicated FFT mesh and GPU FFTs (cuFFT, hipFFT); unified short-range Wolf, DSF and reaction-field operators.
 

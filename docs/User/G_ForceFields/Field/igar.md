@@ -8,6 +8,7 @@ $$
 E_i = A\, s\, V(\mathbf{r}_i), \qquad \mathbf{F}_i = -\frac{\partial E_i}{\partial \mathbf{R}_i}
 $$
 
+- $\mathbf{r}_i$ is the position of atom $i$ in grid (box) coordinates and $\mathbf{R}_i = X\,\mathbf{r}_i$ its real position, $X$ being the box transform (identity for an undeformed box).
 - $A$ is `energy_factor` (an energy) and $s$ is `value_scale` (dimensionless). For an 8-bit image with $s = 1/255$, the energy at the voxel centers goes from 0 (value 0) to $A$ (value 255).
 - $V(\mathbf{r})$ interpolates the voxel values at the atom position, using the voxels around it:
 
@@ -62,7 +63,7 @@ igar_force_interp.interpolation:   string, default=catmull_rom # catmull_rom, bs
 
 ### **Storage**
 
-With `storage: uint8`, every value of the file must be an integer from 0 to 255; otherwise the run stops (values are never rounded). Since the image values are the same, energies and forces are identical to `storage: double`, for 8 times less memory. Use `storage: double` for a field with real values (a computed or filtered field).
+With `storage: uint8`, every value of the file must be an integer from 0 to 255 (to within $10^{-6}$); otherwise the run stops (values are never rounded to the nearest level). Since the image values are the same, energies and forces are identical to `storage: double`, for 8 times less memory. Use `storage: double` for a field with real values (a computed or filtered field).
 
 Process 0 reads the file and sends the image to all processes: each process holds the whole image, which is never exchanged between processes afterwards. A $1024^3$ image takes 1 GiB per process with `uint8` (8 GiB with `double`). This suits runs with one MPI process per GPU; with many processes per node, check the memory available per node.
 
@@ -122,7 +123,14 @@ Two Python scripts are shipped in `exaStamp/data/regression_new/igar/`:
 
     `--dtype uint8` (the default for integer data) stops if a value is not an integer 0-255 after `--scale`. After `--scale 255`, read the file with `value_scale: 0.00392156862745098` (1/255) to recover the original values.
 
-- `generate_vtk_grid.py` writes test images (a sinusoid, or random spheres) as BINARY 8-bit files by default.
+- `generate_vtk_grid.py` writes test images as 8-bit files. With no argument it writes `igar_test.vtk`, the $128^3$ sinusoid read by `LJ_igar.msp` and `CH_rebo_read_xyz.msp`. Options: `--shape sinusoid|spheres` (4 random periodic spheres), `-n N` (voxels per axis), `--output FILE`, `--ascii`.
+
+    ```bash
+    python generate_vtk_grid.py                                    # igar_test.vtk
+    python generate_vtk_grid.py --shape spheres -n 256 --output spheres.vtk
+    ```
+
+The double-precision field of the `igar_interp` regression case is written by `make_igar_field.py`, next to its `run.msp`.
 
 ## **Usage examples**
 

@@ -310,6 +310,35 @@ Each machine learning potential lives in its own plugin and is disabled by defau
 
     The plugins were renamed accordingly (`exaStampSnap` → `exaStampMlipSnap`, `exaStampPOD` → `exaStampMlipPOD`, ...). When re-installing into an existing prefix, remove the old plugin libraries from `${XSP_INSTALL_DIR}/plugins` so they are not loaded together with the new ones.
 
+### **Atom file readers**
+
+The [fast atom readers](../User/F_Particles/input.md#fast-atom-readers) (`read_extxyz`, `read_lammps_data`, `read_lammps_dump`, `read_hdf5`) read compressed files and HDF5 files through optional libraries. Each one is searched for at configure time when its option is `ON`; a library that is not found only disables the corresponding feature, with a configure message, and a file that needs it is then rejected with an explicit error at run time.
+
+<div class="center-table" markdown>
+
+| Option | Default | Library | Enables |
+|---|---|---|---|
+| `WITH_ZLIB` | `ON` | zlib | `.gz` input |
+| `WITH_BZIP2` | `ON` | bzip2 | `.bz2` input |
+| `WITH_LZMA` | `ON` | liblzma | `.xz` input |
+| `WITH_HDF5` | `ON` | HDF5 (C) | `read_hdf5` |
+
+</div>
+
+The readers require a C++20 compiler and a POSIX system. `.zst` files are not supported. `read_hdf5` requires HDF5 1.12 or later.
+
+!!! note "SIMD text parsing"
+
+    The text readers parse with AVX2 instructions when the compiler targets AVX2 (e.g. `-mavx2` or `-march=native` in the compile flags), and with a portable scalar version otherwise. Add `-DAIO_SIMD_SCALAR=1` to the compile flags to force the scalar version.
+
+!!! note "Parallel HDF5"
+
+    `read_hdf5` reads with MPI-IO on every rank only if the HDF5 library was built with parallel support; with a serial library, rank 0 reads the whole file. Select a given installation with `-DHDF5_ROOT=<prefix>`. The configure output reports the version found and whether it is parallel:
+
+    ```
+    -- HDF5 1.14.x found (parallel: TRUE) — enabling AIO_WITH_HDF5
+    ```
+
 ### **Long-range electrostatics (PPPM)**
 
 The FFT backend used by the `coulombic_pppm` operator is selected automatically from the `onika` GPU configuration. No option is required.

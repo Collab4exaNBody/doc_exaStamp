@@ -25,6 +25,9 @@ grid_ordering:  enum, default F_ORDER     # Cell ordering in the file: C_ORDER o
 
 `read_cell_values` reads a scalar field from an external structured-grid `.vtk` file into a per-cell field on the grid — e.g. a mask computed by an external tool, or any other precomputed per-cell scalar data. Only scalar fields are supported. See [Domain & Regions → Grid mask defined regions](../D_DomainRegions/regions/restricting.md#grid-mask-defined-regions) for how this is used to restrict particle generation.
 
+!!! note "IGAR field"
+    The IGAR potential no longer reads its image with `read_cell_values`: use `igar_read_field` instead (no `grid_subdiv`, no `enable_cell_values`). See [Force Fields → IGAR](../G_ForceFields/Field/igar.md).
+
 ```yaml title="Usage example"
 read_cell_values:
   field_name: "MASK1"
