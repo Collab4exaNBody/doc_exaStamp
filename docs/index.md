@@ -14,7 +14,7 @@ icon: lucide/braces
   </div>
 
   <div style="width: 25%; display: flex; justify-content: flex-end; align-items: center;">
-    <img src="img/xsp_logo.png" alt="XSP logo" style="width: 100%; height: auto;" />
+    <img src="img/exaStamp-logo.png" alt="exaStamp logo" style="width: 100%; height: auto;" />
   </div>
 </div>
 

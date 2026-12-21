@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - doc-aio
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Published branches, one site each; the first one is the default version.
-  DOC_BRANCHES: "main doc-aio"
+  DOC_BRANCHES: "main"
 jobs:
   deploy:
     environment:
