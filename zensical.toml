@@ -63,6 +63,7 @@ nav = [
             "User/F_Particles/index.md",
             "User/F_Particles/species.md",
             "User/F_Particles/input.md",
+            "User/F_Particles/crystals.md",
             "User/F_Particles/setters.md",
             "User/F_Particles/analysis.md",
             "User/F_Particles/output.md",
