@@ -125,7 +125,7 @@ Finally, build and install `onika` using the following instructions depending on
 
 !!! note "GPU options"
 
-    `ONIKA_BUILD_CUDA=ON` enables GPU acceleration. With `ONIKA_ENABLE_HIP=ON`, `HIP` is used instead of `Cuda`. `ROCM_INSTALL_ROOT` defaults to `/opt/rocm`. `${ARCH}` is the target GPU architecture (e.g. `80` for an NVIDIA A100 with `Cuda`, `gfx90a` for an AMD MI250 with `HIP`).
+    `ONIKA_BUILD_CUDA=ON` enables GPU acceleration. With `ONIKA_ENABLE_HIP=ON`, `HIP` is used instead of `Cuda`. `ROCM_INSTALL_ROOT` defaults to `/opt/rocm`. `${ARCH}` is the target GPU architecture (e.g. `80` for an NVIDIA A100 with `Cuda`, `gfx90a` for an AMD MI250 with `HIP`). On CINES Adastra, see the [Adastra HIP installation](adastra_hip.md): one script builds the three codes with the right compilers and flags.
 
 ### **exaNBody**
 
@@ -181,6 +181,32 @@ cmake -DCMAKE_BUILD_TYPE=Release \
 make -j4 install
 ```
 
+### **macOS (CPU only)**
+
+Since onika 1.2.0 / exaNBody 2.2.0 and exaStamp `main` (December 2026), the three codes build on macOS for **CPU** execution (no GPU support); this configuration is tested in the continuous integration on Apple Silicon with Homebrew. Apple clang has no OpenMP: use Homebrew LLVM, also behind the Open MPI wrappers.
+
+```bash linenums="1"
+brew install cmake ninja llvm open-mpi yaml-cpp
+BREW=$(brew --prefix)
+export OMPI_CC=${BREW}/opt/llvm/bin/clang OMPI_CXX=${BREW}/opt/llvm/bin/clang++
+COMMON="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${OMPI_CC} -DCMAKE_CXX_COMPILER=${OMPI_CXX}"
+
+cmake -S ${ONIKA_SRC_DIR} -B build_onika ${COMMON} -DCMAKE_INSTALL_PREFIX=${ONIKA_INSTALL_DIR} \
+      -DMPI_C_COMPILER=${BREW}/bin/mpicc -DMPI_CXX_COMPILER=${BREW}/bin/mpicxx \
+      -Dyaml-cpp_DIR=${BREW}/opt/yaml-cpp/lib/cmake/yaml-cpp
+cmake --build build_onika --target install -j 4
+
+cmake -S ${XNB_SRC_DIR} -B build_exaNBody ${COMMON} -DCMAKE_INSTALL_PREFIX=${XNB_INSTALL_DIR} \
+      -Donika_DIR=${ONIKA_INSTALL_DIR} -DEXANB_BUILD_CONTRIB_MD=ON -DEXANB_BUILD_MICROSTAMP=ON
+cmake --build build_exaNBody --target install -j 4
+
+cmake -S ${XSP_SRC_DIR} -B build_exaStamp ${COMMON} -DCMAKE_INSTALL_PREFIX=${XSP_INSTALL_DIR} \
+      -DexaNBody_DIR=${XNB_INSTALL_DIR}
+cmake --build build_exaStamp --target install -j 4
+```
+
+On macOS, `EXASTAMP_DEEPMD_BLAS` is ON by default and uses the Accelerate framework. Thread pinning (`--pinethreads`) and floating-point exception trapping are not available. More details on the onika side are in the [onika installation guide](https://collab4exanbody.github.io/doc_onika/getting-started/installation.html#macos).
+
 Optional features and packages are enabled by adding `-D<OPTION>=<VALUE>` arguments to the `cmake` command above (or interactively with `ccmake .` in the build directory). They are described in the next section.
 
 ## **Build options and optional packages**
@@ -196,6 +222,8 @@ Optional features and packages are enabled by adding `-D<OPTION>=<VALUE>` argume
 | `EXASTAMP_ENABLE_MECHANICAL` | `ON` | Support for mechanical analysis operators |
 | `EXASTAMP_ENABLE_PAIR_WEIGHTING` | `ON` | Support for weighted pair potentials |
 | `EXASTAMP_BUILD_CONTRIBS` | `OFF` | Build the contributed tools in `contribs/` |
+| `EXASTAMP_BUILD_PYTHON` | `OFF` | Build the `pyexastamp` Python package (see [Python interface](python.md)) |
+| `EXASTAMP_DATA_DIR` | `~/.local/exaStamp_data` | Folder of data files kept out of the repository (restarts, large configurations), added to the data search path when it exists |
 | `USE_RSA` | `OFF` | Random sequential adsorption package (`init_rsa`), requires the `rsa_mpi` library |
 | `YAML_CPP_INSTALL_DIR` | empty | `yaml-cpp` installation directory |
 
@@ -226,18 +254,21 @@ Some data structures have a fixed maximum size set at compile time. Increase the
 
 ### **Machine learning potentials**
 
-Each machine learning potential lives in its own plugin and is disabled by default. Enable it with the corresponding `EXASTAMP_MLIP_<NAME>_BUILD` option. Nothing from a disabled package is compiled.
+Each machine learning potential lives in its own plugin, switched on or off with the corresponding `EXASTAMP_MLIP_<NAME>_BUILD` option. Nothing from a disabled package is compiled. The potentials with native kernels and no external dependency (PACE, YE3T, PolyMLP) are built by default, as is DeePMD (no option); the others are disabled by default.
 
 <div class="center-table" markdown>
 
-| Option | Potential | Plugin | External dependency |
-|---|---|---|---|
-| `EXASTAMP_MLIP_SNAP_BUILD` | SNAP (and legacy SNAP) | `exaStampMlipSnap`, `exaStampMlipSnapLegacy` | `exaNBody` built with `EXANB_BUILD_CONTRIB_MD=ON` |
-| `EXASTAMP_MLIP_POD_BUILD` | POD | `exaStampMlipPOD` | BLAS and LAPACK |
-| `EXASTAMP_MLIP_MTP_BUILD` | MTP | `exaStampMlipMTP` | none |
-| `EXASTAMP_MLIP_PACE_BUILD` | ACE (PACE) | `exaStampMlipPace` | PACE library, downloaded at configure time |
-| `EXASTAMP_MLIP_N2P2_BUILD` | Behler-Parrinello NNP (n2p2) | `exaStampMlipN2P2` | n2p2 installation |
-| `EXASTAMP_MLIP_SNAPLMP_BUILD` | SNAP, reference implementation | `exaStampMlipSnapLMP` | external SNAP reference source tree, `exaNBody` built with `EXANB_BUILD_CONTRIB_MD=ON` |
+| Option | Default | Potential | Plugin | External dependency |
+|---|---|---|---|---|
+| `EXASTAMP_MLIP_SNAP_BUILD` | `OFF` | SNAP (and legacy SNAP) | `exaStampMlipSnap`, `exaStampMlipSnapLegacy` | `exaNBody` built with `EXANB_BUILD_CONTRIB_MD=ON` |
+| `EXASTAMP_MLIP_POD_BUILD` | `OFF` | POD | `exaStampMlipPOD` | BLAS and LAPACK |
+| `EXASTAMP_MLIP_MTP_BUILD` | `OFF` | MTP | `exaStampMlipMTP` | none |
+| `EXASTAMP_MLIP_PACE_BUILD` | `ON` | ACE (PACE) | `exaStampMlipPace` | none |
+| `EXASTAMP_MLIP_YE3T_BUILD` | `ON` | linear ACE (YE3T) | `exaStampMlipYe3t` | none |
+| `EXASTAMP_MLIP_POLYMLP_BUILD` | `ON` | polynomial MLP | `exaStampMlipPolymlp` | none (pypolymlp only to convert models) |
+| *(always built)* | `ON` | DeePMD | `exaStampMlipDeepmd` | none (DeePMD-kit only to export models); BLAS recommended, see below |
+| `EXASTAMP_MLIP_N2P2_BUILD` | `OFF` | Behler-Parrinello NNP (n2p2) | `exaStampMlipN2P2` | n2p2 installation |
+| `EXASTAMP_MLIP_SNAPLMP_BUILD` | `OFF` | SNAP, reference implementation | `exaStampMlipSnapLMP` | external SNAP reference source tree, `exaNBody` built with `EXANB_BUILD_CONTRIB_MD=ON` |
 
 </div>
 
@@ -266,15 +297,30 @@ Each machine learning potential lives in its own plugin and is disabled by defau
 
     MTP has no external dependency.
 
-=== "ACE (PACE)"
+=== "ACE (PACE, YE3T)"
 
     ```bash
     -DEXASTAMP_MLIP_PACE_BUILD=ON \
-    -DEXASTAMP_MLIP_PACE_GIT_REPO=git@github.com:Collab4exaNBody/exaStamp_mlip_pace.git \
-    -DEXASTAMP_MLIP_PACE_GIT_TAG=main
+    -DEXASTAMP_MLIP_YE3T_BUILD=ON
     ```
 
-    At configure time, the PACE library is cloned from `EXASTAMP_MLIP_PACE_GIT_REPO` (branch or tag `EXASTAMP_MLIP_PACE_GIT_TAG`, default `main`) into `<build>/external/pace`, then built with `exaStamp`. If that directory already contains a clone, it is reused. The machine running `cmake` therefore needs access to the repository. PACE uses `yaml-cpp` (see `YAML_CPP_INSTALL_DIR`).
+    Both are ON by default and share the native ACE engine of exaStamp (`src/potential/mlips/utils`): no external library. The former external PACE library and its options `EXASTAMP_MLIP_PACE_GIT_REPO` / `EXASTAMP_MLIP_PACE_GIT_TAG` were removed.
+
+=== "PolyMLP"
+
+    ```bash
+    -DEXASTAMP_MLIP_POLYMLP_BUILD=ON
+    ```
+
+    ON by default, no external dependency. Models are converted beforehand with `scripts/polymlp_export`, which needs pypolymlp (see [PolyMLP](../User/G_ForceFields/MLIP/polymlp.md)).
+
+=== "DeePMD"
+
+    ```bash
+    -DEXASTAMP_DEEPMD_BLAS=ON
+    ```
+
+    Always built, no external dependency at run time. `EXASTAMP_DEEPMD_BLAS` (default ON on macOS, OFF elsewhere) computes the DPA2 / DPA3 / DPA4 host matrix products with `cblas_dgemm` (Accelerate on macOS, otherwise a BLAS found by CMake); without it they use built-in loops, about 7 times slower for DPA4. The model size limits `XSTAMP_DEEPMD_MAX_*` are listed on the [DeePMD](../User/G_ForceFields/MLIP/deepmd.md) page.
 
 === "n2p2"
 
@@ -301,7 +347,7 @@ Each machine learning potential lives in its own plugin and is disabled by defau
     | Old option | New option |
     |---|---|
     | `EXASTAMP_BUILD_PACE` | `EXASTAMP_MLIP_PACE_BUILD` |
-    | `PACE_GIT_REPO`, `PACE_GIT_TAG` | `EXASTAMP_MLIP_PACE_GIT_REPO`, `EXASTAMP_MLIP_PACE_GIT_TAG` |
+    | `PACE_GIT_REPO`, `PACE_GIT_TAG` | removed (PACE has native kernels, no external library) |
     | `EXASTAMP_BUILD_POD` | `EXASTAMP_MLIP_POD_BUILD` |
     | `EXASTAMP_POD_BLAS_VENDOR` | `EXASTAMP_MLIP_POD_BLAS_VENDOR` |
     | `N2P2_ROOT_DIR` | `EXASTAMP_MLIP_N2P2_ROOT_DIR` (and `EXASTAMP_MLIP_N2P2_BUILD=ON`) |

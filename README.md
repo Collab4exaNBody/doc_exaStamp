@@ -7,9 +7,9 @@ exaStamp documentation is built using [Zensical](https://zensical.org/).
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install zensical
-# Inf SSL verification causes trouble:
-pip install --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org --proxy http://proxy.dam.intra.cea.fr:3128 zensical
+pip install zensical==0.0.71   # version used by the CI
+# Behind a proxy that breaks SSL verification (e.g. at CEA):
+pip install --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org --proxy http://proxy.dam.intra.cea.fr:3128 zensical==0.0.71
 ```
 
 ## Preview as you write
