@@ -91,6 +91,54 @@ is_dump_virial:       bool, default false         # Append the 9 raw virial comp
 
 `print_thermodynamic_state` accepts `print_header` and `internal_units` (default `false` for both).
 
+## Thermodynamic state of a part of the system { #thermo-subsets }
+
+The thermodynamic state is computed on the GPU when available (`simulation_thermodynamic_state`, `simulation_thermodynamic_state_rigidmol`). By default it covers every particle; three options restrict it:
+
+```{ .yaml title="Parameters" .params-block }
+groups:          list of strings, default []  # Keep only the members of these particle groups (see particle_group).
+exclude_groups:  list of strings, default []  # Drop the members of these particle groups, e.g. frozen walls.
+region:          region expression, optional  # Keep only the particles inside this region (see particle_regions).
+```
+
+```yaml linenums="1"
+simulation_thermodynamic_state: { groups: [ SAMPLE ] , exclude_groups: [ WALL ] }
+```
+
+Temperature then counts only the selected particles (N-1 degrees of freedom per axis, in their own center of mass frame). Pressure and stress keep the whole box volume and include only the selected particles' kinetic and virial terms (partial stress). `avg_v_m` takes the same options.
+
+!!! warning "Thermostats"
+    Thermostats (`berendsen_thermostat`, `langevin_thermostat`, the Nose-Hoover `scale_v`) do not read `groups` or `exclude_groups`: they act on every particle, or on their own `region`. When excluded particles move (an imposed-velocity piston, for example), give the thermostat a region that leaves them out, or freeze them with `freeze_particles`.
+
+### States of several subsets
+
+`thermodynamic_state_subsets` computes one state per species (`per_species: true`), per particle group (`groups`) and/or per region (`regions`) in a single call, with one MPI reduction for all of them. The `thermostate_subsets` hook of `config_thermostate.msp` runs it at `simulation_thermostate_subsets_frequency` (off by default):
+
+```yaml linenums="1"
+global:
+  simulation_thermostate_subsets_frequency: 100
+
+thermostate_subsets:
+  - thermodynamic_state_subsets: { per_species: true , groups: [ PISTON ] , exclude_groups: [ WALL ] }
+  - print_thermodynamic_state_subsets: { log_mode: "stp;prt;tmp;kie;poe;pre" }
+  - dump_thermodynamic_state_subsets: { thermostate_subsets_file: "thermo" }   # thermo_<subset>.csv
+```
+
+Species subsets add up to the total (the partial stresses as well). The potential energy shift is not applied to subsets. `select_thermodynamic_state_subset: { subset: Cu }` copies one subset into a `thermodynamic_state`, for example for `check_thermodynamic_state` (rebind the output so that the system's state is not overwritten).
+
+## Time-averaged thermodynamic state { #thermo-average }
+
+The `thermostate_average` hook samples the thermodynamic state every `simulation_thermostate_average_frequency` steps and writes the mean of each block of `thermostate_average_samples` samples to `thermostate_average_file` (off by default):
+
+```yaml linenums="1"
+global:
+  simulation_thermostate_average_frequency: 10   # sample every 10 steps
+  thermostate_average_samples: 100               # one averaged line every 1000 steps
+  thermostate_average_file: "thermodynamic_state_average.csv"
+```
+
+Every stored quantity is averaged (block average), and temperature, pressure, ... are derived from the averaged sums. Sample steps also switch on the energy and virial computation. The open block is saved in restart files and continued after a restart (`save_thermostate_average_restart_state` and `restore_thermostate_average_restart_state`, already in `save_restart_extra_state` and `init_epilog`); keep the same frequency and block size. Override `thermostate_average_output` to print or write the average differently. The operator itself is `average_thermodynamic_state: { samples: 50 }`, with outputs `thermodynamic_state_average`, `thermodynamic_state_average_ready` (true when a block was just completed) and `thermodynamic_state_average_first`.
+
 ## Binary restart file
 
 `write_restart` is `nop` by default; assign it one of the predefined aggregates from `config_restart.msp` (see [Restarts](../GettingStarted/configuration_files.md#restarts)) to activate restart writing, at the frequency set by `simulation_restart_frequency`:

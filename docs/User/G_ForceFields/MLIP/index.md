@@ -4,7 +4,7 @@ icon: material/brain
 
 # **Machine Learning Interatomic Potentials**
 
-`exaStamp` ships several machine-learning interatomic potentials (MLIPs). Each one lives in its own plugin under `src/potential/mlip-<name>` and is **disabled by default**: turn it on at configure time with the matching CMake option (see [Build & Install](../../../BuildInstall/cmake_installation.md)).
+`exaStamp` ships several machine-learning interatomic potentials (MLIPs). Each one lives in its own plugin under `src/potential/mlips/<name>`. The models with native kernels and no external dependency (PACE, YE3T, PolyMLP, DeePMD) are built by default; the others are **disabled by default**: turn them on at configure time with the matching CMake option (see [Build & Install](../../../BuildInstall/cmake_installation.md)).
 
 <div class="center-table" markdown>
 
@@ -14,6 +14,10 @@ icon: material/brain
 | POD   | [POD](pod.md) | `pod_force` | `pod_init` | `EXASTAMP_MLIP_POD_BUILD` | BLAS / LAPACK |
 | MTP   | [MTP](mtp.md) | `mtp_force` | `mtp_init` | `EXASTAMP_MLIP_MTP_BUILD` | none |
 | NNP   | [NNP (n2p2)](nnp.md) | `n2p2_force` | — | `EXASTAMP_MLIP_N2P2_BUILD` | n2p2 installation |
+| PACE  | [PACE](pace.md) | `pace_force` | `pace_init` | `EXASTAMP_MLIP_PACE_BUILD` (default ON) | none |
+| YE3T  | [YE3T](ye3t.md) | `ye3t_force` | `ye3t_init` | `EXASTAMP_MLIP_YE3T_BUILD` (default ON) | none |
+| PolyMLP | [PolyMLP](polymlp.md) | `polymlp_force` | `polymlp_init` | `EXASTAMP_MLIP_POLYMLP_BUILD` (default ON) | none at run time (pypolymlp to convert models) |
+| DeePMD | [DeePMD](deepmd.md) | `deepmd_force` | `deepmd_init` | always built | none at run time (DeePMD-kit to export models) |
 | k2b   | [k2b](../Pair/Models/k2b.md) | `k2b_compute_force`, `k2b_multi_force`, ... | `k2b_init` | always built | none |
 
 </div>
@@ -58,7 +62,7 @@ compute_force:
 
 !!! note "Species mapping"
 
-    How the species of the `species` block are matched to the elements of the potential files depends on the model. SNAP matches them **by position**: declare the species in the same order as the element blocks of the coefficient file. PACE matches them **by name**. Check the page of each model.
+    How the species of the `species` block are matched to the elements of the potential files depends on the model. SNAP matches them **by position**: declare the species in the same order as the element blocks of the coefficient file. PACE, YE3T, PolyMLP and DeePMD match them **by name**. Check the page of each model.
 
 ## **Descriptors and training**
 

@@ -6,16 +6,17 @@ icon: material/atom
 
 ## **Description**
 
-The Atomic Cluster Expansion (ACE) expands the energy of an atom on a complete set of body-ordered basis functions of its neighborhood. PACE is a performant implementation of ACE. The potential is read from a `.yace` / `.ace` coefficient file.
+The Atomic Cluster Expansion (ACE) expands the energy of an atom on a complete set of body-ordered basis functions of its neighborhood. PACE is the ML-PACE form of ACE (C-tilde basis). The potential is read from a `.yace` (YAML) or `.ace` (text) coefficient file.
+
+exaStamp evaluates PACE with its own ACE engine (shared with [YE3T](ye3t.md)): native kernels, on GPU when one is available, otherwise with OpenMP. No external library is needed.
+
+Supported models: `ChebExpCos`, `ChebPow` and `SBessel` radial bases, core repulsion with the `density` (energy cutoff on $\rho_{core}$) or `distance` (`rcut_in`, `dcut_in`) inner cutoff, `FinnisSinclair` / `FinnisSinclairShiftedScaled` embeddings with any number of densities. The ZBL inner cutoff is **not** supported. B-basis `.yaml` files must first be converted with `pace_yaml2yace` (from the `python-ace` package).
 
 !!! note "Build"
 
-    Configure exaStamp with `-DEXASTAMP_MLIP_PACE_BUILD=ON`. At configure time, the PACE compute library is cloned into `<build>/external/pace` from:
+    PACE is built by default (`-DEXASTAMP_MLIP_PACE_BUILD=ON`). It has no external dependency.
 
-    - `EXASTAMP_MLIP_PACE_GIT_REPO` (default `git@github.com:Collab4exaNBody/exaStamp_mlip_pace.git`)
-    - `EXASTAMP_MLIP_PACE_GIT_TAG` (default `main`)
-
-    The configure step therefore needs access to that repository. If the directory already exists, it is not cloned again. PACE uses yaml-cpp: if it is not found automatically, pass `-DYAML_CPP_INSTALL_DIR=<path>`.
+    Before exaStamp `main` of December 2026, PACE was compiled from an external library cloned at configure time (`EXASTAMP_MLIP_PACE_GIT_REPO`, `EXASTAMP_MLIP_PACE_GIT_TAG`). These options no longer exist.
 
 ## **Operators**
 
@@ -27,18 +28,26 @@ init_parameters:
   - pace_init:
       parameters:
         coef: <string>
-        algorithm: <string>
+        chunksize: <int>
+        mem_gb: <float>
+        analytic: <bool>
 
 compute_force:
   - pace_force
 ```
 
 ```{ .yaml title="Parameters" .params-block }
-parameters.coef:       string, required             # ACE potential file.
-parameters.algorithm:  string, default "recursive"  # "recursive" uses the recursive evaluator; any other value selects the product evaluator.
+parameters.coef:       string, required      # ACE potential file (.yace or .ace).
+parameters.chunksize:  int, default 0        # Central atoms per kernel chunk (0: computed from mem_gb).
+parameters.mem_gb:     float, default 1.0    # Memory budget of the per-chunk buffers, in GB.
+parameters.analytic:   bool, default false   # Evaluate the radial functions directly instead of the splines of the model (debug).
+parameters.algorithm:  string, ignored       # Accepted for compatibility: "recursive" and "product" evaluate the same expansion.
+parameters.nspecies:   int, ignored          # Accepted for compatibility.
 ```
 
-`pace_init` needs the `species` operator to have run before it, so list `species` first in `init_parameters`. Species are matched to the ACE elements **by name**: every species name must be a chemical element defined in the potential file, otherwise the run aborts.
+`pace_init` needs the `species` operator to have run before it, so list `species` first in `init_parameters`. Species are matched to the ACE elements **by name**. A species that is not an element of the model prints a warning, and its atoms are ignored by `pace_force`.
+
+`pace_force` accumulates forces on ghost atoms: include `config_update_symmetric_forces.msp` (see [Ghost contributions](index.md#init-force-pattern)).
 
 ```yaml title="Usage example"
 includes:
@@ -52,10 +61,11 @@ init_parameters:
   - pace_init:
       parameters:
         coef: "Cu-PBE-core-rep.ace"
-        algorithm: "recursive"
 
 compute_force:
   - pace_force
 ```
 
-Examples are in `exaStamp/data/regression_new/mliaps/pace/` (`Cu_pace.msp`, `CH_pace.msp`, `NH_pace.msp`).
+Examples are in `exaStamp/data/regression_new/mliaps/pace/` (`Cu_pace.msp`, `CH_pace.msp`, `NH_pace.msp`) and in `exaStamp/data/regression_new/physics_regression/mlip_pace_*`.
+
+The per-atom energy is the atomic energy $E_i$ of the model. The per-atom virial puts the whole virial of each bond on its central atom.

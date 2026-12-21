@@ -45,11 +45,11 @@ icon: lucide/braces
 -   :simple-semanticrelease:{ .lg .middle } __Latest Releases__
 
     ---
+    - :octicons-tag-24: [__V3.8.2__](https://github.com/Collab4exaNBody/exaStamp/releases/tag/v3.8.2)
+
+    - :octicons-tag-24: [__V3.8.1__](https://github.com/Collab4exaNBody/exaStamp/releases/tag/v3.8.1)
+
     - :octicons-tag-24: [__V3.8.0__](https://github.com/Collab4exaNBody/exaStamp/releases/tag/v3.8.0)
-
-    - :octicons-tag-24: [__V3.7.5__](https://github.com/Collab4exaNBody/exaStamp/releases/tag/v3.7.5)
-
-    - :octicons-tag-24: [__V3.7.4__](https://github.com/Collab4exaNBody/exaStamp/releases/tag/v3.7.4)
     
 -   :material-scale-balance:{ .lg .middle } __Open Source, Apache 2.0__
 

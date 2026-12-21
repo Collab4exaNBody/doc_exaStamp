@@ -533,6 +533,52 @@ write_snapshot:
 - write_delaunay_vtk: { filename: "paraview/delaunay", color_fields: [ ptm_type, ptm_rmsd ] }
 ```
 
+## **Histograms**
+
+The `histogram_*` operators histogram one per-particle quantity over the local particles of every rank, on the GPU when available. `histogram_generic` takes the quantity in `field`; the fixed operators are `histogram_energy`, `histogram_charge`, `histogram_vx/vy/vz`, `histogram_fx/fy/fz`, `histogram_rx/ry/rz`, `histogram_v` (|v|) and `histogram_f` (|f|). All of them take the same options.
+
+```{ .yaml title="Parameters" .params-block }
+field:           string (histogram_generic only)  # Quantity, see the list below.
+samples:         long, default 1000         # Number of bins.
+hist_min:        double, optional           # Lower bound (computed from the selected particles if not set).
+hist_max:        double, optional           # Upper bound (computed from the selected particles if not set).
+weight:          string, default "none"     # Each particle adds this quantity to its bin instead of 1 (mass, ep, mv2, ...).
+specie:          string, optional           # Keep only the particles of this species.
+groups:          list of strings, default [] # Keep only the members of these particle groups.
+exclude_groups:  list of strings, default [] # Drop the members of these particle groups.
+region:          region expression, optional # Keep only the particles inside this region.
+com_frame:       bool, default false        # Velocities relative to the center of mass of the selected particles.
+per_species:     bool, default false        # Also one histogram per species (output histograms), same interval.
+internal_units:  bool, default false        # Temperature in internal units instead of K.
+ghost:           bool, default false        # Include ghost particles.
+histogram:       Histogram (output)         # Histogram of the selected particles.
+histograms:      HistogramSet (output)      # per_species: one histogram per species.
+```
+
+Quantities: `ep`, `charge`, `vx`, `vy`, `vz`, `fx`, `fy`, `fz`, `rx`, `ry`, `rz`, `vnorm`, `fnorm`, `vnorm2`, `fnorm2`, `mv2` ($m|v|^2$, twice the kinetic energy), `mass`, `temperature` ($m|v|^2/3k_B$, in K), the per-particle virial components `vir_xx`, `vir_yy`, `vir_zz`, `vir_xy`, `vir_xz`, `vir_yz` (symmetrized; the grid needs the `virial` field), `vir_p` (trace/3), `vir_vm` (von Mises equivalent) and `stress_p` ((trace(virial) + $m|v|^2$)/3, the per-particle pressure times volume). Other values are in internal units.
+
+Output and post-processing:
+
+- `print_histogram` and `write_histogram` (one `.csv` file) print or write `histogram`.
+- `write_histograms: { filename: "ep" }` writes each histogram of a set to `ep_<species>.csv`; `select_histogram: { name: Cu }` copies one of them into `histogram`.
+- `accumulate_histogram` sums the histogram over `samples` successive calls (a block) and outputs `histogram_average` with `normalize: mean` (default, mean count per sample), `sum` or `pdf` (probability density). Fixed bounds (`hist_min`, `hist_max`) are required. `histogram_average_ready` is true when a block is complete.
+- `check_histogram: { file: ref.dat }` compares `histogram` to a reference file (regression tests), or writes the file when it is missing.
+
+```yaml title="Usage example"
+analyses:
+  - histogram_generic: { field: temperature , samples: 100 , hist_min: 0. , hist_max: 2000. , com_frame: true , groups: [ SAMPLE ] }
+  - accumulate_histogram: { samples: 50 , normalize: pdf }
+  - write_temperature_pdf:
+      condition: histogram_average_ready
+      rebind: { histogram: histogram_average }
+      body:
+        - write_histogram: { filename: "temperature_pdf.csv" }
+  - histogram_generic: { field: vir_p , samples: 50 , per_species: true }
+  - write_histograms: { filename: "vir_p" }
+```
+
+Spatial profiles along a direction (`grid_particle_slicing`) and histograms of any particle field as 1D plots (`grid_particle_histogram`) are provided by exaNBody.
+
 ## **Global virial**
 
 ### `compute_sum_fdotr`
