@@ -4,7 +4,7 @@ icon: simple/linux
 
 # **Installation with Spack**
 
-Installation with `Spack` is easy and preferable for users who don't want to develop in `exaStamp`. Only stable releases of `exaStamp` are available through `Spack` (the instructions below use `Spack` version `1.1.0`), meaning that it doesn't provide you access to the development branches. In addition, the main branch of `exaStamp` will never be directly accessible via this installation method.
+Installation with `Spack` is easy and preferable for users who don't want to develop in `exaStamp`. `Spack` installs the stable releases of `exaStamp` and, with `exastamp@main`, the `main` branch; other development branches are not available (the instructions below use `Spack` version `1.1.0`; the recipes need `Spack` 1.0 or later).
 
 ## **Minimal requirements**
 
@@ -59,15 +59,17 @@ spack install exastamp+cuda
 The default version that will be installed systematically corresponds to the latest stable release. If for any reason you want to install a specific (older) version, you can require it as follows:
   
 ```bash linenums="1"
-spack install exastamp@3.8.0
-spack install exastamp@3.7.5
-spack install exastamp@3.7.4
-spack install exastamp@3.7.3
-spack install exastamp@3.7.2
-spack install exastamp@3.7.0
+spack install exastamp@v3.8.1
+spack install exastamp@v3.8.0
+spack install exastamp@v3.7.5
+spack install exastamp@v3.7.4
+spack install exastamp@v3.7.3
+spack install exastamp@v3.7.2
 ```
 
-If you want to use the machine learning potentials `POD` and `PACE`, you can also ask for additional packages to be installed through the following command:
+Version names start with `v` (`exastamp@3.8.0` is not found). `spack install exastamp@main` builds the `main` branches of exaStamp, exaNBody and onika.
+
+If you want to use the machine learning potentials `POD` and `PACE` with a release up to 3.8.1, you can also ask for additional packages to be installed through the following command (since exaStamp 3.8.2 the build options were renamed, and on `main` PACE is built by default):
 
 ```bash linenums="1"
 spack install exastamp+mlips

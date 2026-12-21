@@ -218,7 +218,7 @@ so that $E(r_c) = 0$. There is no separate self term.
 | :-------- | :---: | :---------- |
 | `epsilon` | — | Dielectric constant $\varepsilon_{\text{rf}}$ of the continuum. `epsilon: 1` gives the plain shifted Coulomb potential; large values approach the conducting limit. |
 | `rc` | distance | Cutoff radius $r_c$. |
-| `cutoff_mode` | — | Treatment of the force at $r_c$: `truncated` (default), `shifted_force` or `{ mode: switching, rs: VALUE UNITS }`, see below. |
+| `cutoff_mode` | — | *(`hip-molecules` branch only)* Treatment of the force at $r_c$: `truncated` (default), `shifted_force` or `{ mode: switching, rs: VALUE UNITS }`, see below. |
 
 </div>
 
@@ -235,6 +235,11 @@ field (`ljexp6rf_pc`, `ljexp6rf_pc_fp32` and `intramolecular_pair_force`), see
 [Coul RF](../Pair/Models/coul_rf.md) and [Bonding potentials](../Intramolecular/index.md#reaction-field-at-the-cutoff).
 
 ### **Force at the cutoff**
+
+!!! warning "Development branch"
+
+    `cutoff_mode` is available on the `hip-molecules` development branch of exaStamp, not yet merged into `main` or in a release. On `main`, the reaction field is always `truncated`, and a `cutoff_mode` key is rejected as an unknown parameter.
+
 
 The energy is zero at $r_c$, but the force is not, unless $\varepsilon_{\text{rf}}$ is infinite:
 

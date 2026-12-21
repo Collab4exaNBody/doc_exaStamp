@@ -16,7 +16,9 @@ nav = [
     	"BuildInstall/index.md",
 		"BuildInstall/spack_installation.md",
 		"BuildInstall/cmake_installation.md",
-		"BuildInstall/running.md"
+		"BuildInstall/adastra_hip.md",
+		"BuildInstall/running.md",
+		"BuildInstall/python.md"
     ]},
     {"Beginner Guide" = [
         "Beginner/index.md",
@@ -103,7 +105,6 @@ nav = [
                     "User/G_ForceFields/Pair/Models/buckingham.md",
                     "User/G_ForceFields/Pair/Models/coul_cut.md",
                     "User/G_ForceFields/Pair/Models/coul_dsf.md",
-                    "User/G_ForceFields/Pair/Models/coul_dsf.md",
                     "User/G_ForceFields/Pair/Models/coul_wolf.md",
                     "User/G_ForceFields/Pair/Models/exp6.md",    
                     "User/G_ForceFields/Pair/Models/exp6rf.md",
@@ -149,8 +150,11 @@ nav = [
                 "User/G_ForceFields/MLIP/snap.md",
                 "User/G_ForceFields/MLIP/pod.md",
                 "User/G_ForceFields/MLIP/mtp.md",
-                #"User/G_ForceFields/MLIP/pace.md",
                 "User/G_ForceFields/MLIP/nnp.md",
+                "User/G_ForceFields/MLIP/pace.md",
+                "User/G_ForceFields/MLIP/ye3t.md",
+                "User/G_ForceFields/MLIP/polymlp.md",
+                "User/G_ForceFields/MLIP/deepmd.md",
                 "User/G_ForceFields/MLIP/descriptors.md",
             ]},                 
             {"Electrostatics Potentials" = [
@@ -260,7 +264,7 @@ features = [
     "navigation.sections",
     "navigation.indexes"
 ]
-logo = "img/xsp_logo.png"
+logo = "img/exaStamp-logo.png"
 #custom_dir = "overrides"
   
 # Palette toggle for automatic mode

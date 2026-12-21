@@ -23,7 +23,9 @@ Please note that each version of **exaStamp** is compatible with a stable versio
 <div align="center" markdown="1">
   | exaStamp | exaNBody | onika  |
   |:--------:|:--------:|:------:|
-  | main     | main     | main   |
+  | main     | v2.2.0 (or main) | v1.2.0 (or main) |
+  | v3.8.2   | v2.1.2   | v1.1.0 |
+  | v3.8.1   | v2.1.1   | v1.1.0 |
   | v3.8.0   | v2.1.0   | v1.1.0 |
   | v3.7.5   | v2.0.8   | v1.0.5 |
   | v3.7.4   | v2.0.7   | v1.0.5 |
@@ -34,31 +36,95 @@ Please note that each version of **exaStamp** is compatible with a stable versio
 
 ## **Release Notes**
 
-??? note "Upcoming release (development branches)"
+??? note "Upcoming release (main branch)"
 
     ## Upcoming release
 
-    These features are available on the development branches and will be part of the next release.
+    These features are on the `main` branch (December 2026) and will be part of the next release. They require onika 1.2.0 and exaNBody 2.2.0.
 
     **✨ New Features**
 
-    - **Unified descriptor computation for SNAP, POD, MTP and k2b**: per-atom descriptors and their derivatives, global energy/force/virial design matrices for fitting, text or `.npy` output, and loops over a database of configurations.
-    - **MTP potential** (`mtp_init`, `mtp_force`).
-    - **Double precision SNAP force operator** (`snap_force_fp64`).
-    - **Fast global virial** computation from the forces (`compute_sum_fdotr`).
-    - **Long-range electrostatics rewrite**: Ewald and PPPM (`coulombic_ewald_*`, `coulombic_pppm*`) with triclinic cells, slab correction, distributed or replicated FFT mesh and GPU FFTs (cuFFT, hipFFT); unified short-range Wolf, DSF and reaction-field operators.
+    - **Native DeePMD potentials** (`deepmd_init`, `deepmd_force`): se_e2_a, se_e2_r, se_e3, se_atten, se_t_tebd, hybrid, DPA2, DPA3 and DPA4 models exported from DeePMD-kit, without DeePMD-kit at run time — [#122](https://github.com/Collab4exaNBody/exaStamp/pull/122). See [DeePMD](../User/G_ForceFields/MLIP/deepmd.md).
+    - **YE3T linear ACE and tagged-Cauchy models, polynomial MLP (pypolymlp)**, GPU-ready; **PACE now runs on the same native ACE engine**, without external library — [#130](https://github.com/Collab4exaNBody/exaStamp/pull/130). See [YE3T](../User/G_ForceFields/MLIP/ye3t.md), [PolyMLP](../User/G_ForceFields/MLIP/polymlp.md), [PACE](../User/G_ForceFields/MLIP/pace.md).
+    - **Fast atom readers** (`read_extxyz`, `read_lammps_data`, `read_lammps_dump`, compressed files) and **`read_hdf5`** with MPI-IO — [#134](https://github.com/Collab4exaNBody/exaStamp/pull/134).
+    - **Particle structure analysis**: CNA, PTM, grain segmentation (coherent interfaces, rank-independent results), optional Delaunay plugin — [#127](https://github.com/Collab4exaNBody/exaStamp/pull/127), [#128](https://github.com/Collab4exaNBody/exaStamp/pull/128).
+    - **Strain functional descriptors and GMM classification** on GPU — [#129](https://github.com/Collab4exaNBody/exaStamp/pull/129).
+    - **Python interface `pyexastamp`** — [#124](https://github.com/Collab4exaNBody/exaStamp/pull/124). See [Python interface](../BuildInstall/python.md).
+    - **macOS (CPU) support** — [#119](https://github.com/Collab4exaNBody/exaStamp/pull/119). See [macOS](../BuildInstall/cmake_installation.md#macos-cpu-only).
 
     **🧪 Physics & Numerics**
 
-    - **Two-temperature model rewrite**: Langevin electron-ion coupling with electronic stopping, electronic heat diffusion with sub-stepping, multi-rank initialization fixes and GPU kernels.
-    - **Temperature with 3N-3 degrees of freedom** in thermodynamic output and thermostats.
-    - **Energies and virial computed only when needed** (`thermo_state_every_step`).
+    - **IGAR large fields**: binary VTK fields, field replicated per process, real-space forces with a deformed cell — [#133](https://github.com/Collab4exaNBody/exaStamp/pull/133).
+    - **Rigid molecules**: fixed Langevin angular momentum and temperature output — [#121](https://github.com/Collab4exaNBody/exaStamp/pull/121).
 
     **🔧 Refactoring & Tooling**
 
+    - **Input checks**: unknown parameter keys of potentials are fatal errors; default configuration and shipped examples cleaned up — [#120](https://github.com/Collab4exaNBody/exaStamp/pull/120).
+    - **SNAP-TTM** (temperature-dependent SNAP coefficients) moved out of `main` — [#135](https://github.com/Collab4exaNBody/exaStamp/pull/135).
+
+??? note "Release 3.8.2"
+
+    ## Release 3.8.2
+
+    Use with exaNBody 2.1.2 and onika 1.1.0.
+
+    **✨ New Features**
+
+    - **Unified descriptor computation for SNAP, POD, MTP and k2b**: per-atom descriptors and their derivatives, global energy/force/virial design matrices for fitting, text or `.npy` output, and loops over a database of configurations — [#110](https://github.com/Collab4exaNBody/exaStamp/pull/110).
+    - **MTP potential** (`mtp_init`, `mtp_force`) — [#110](https://github.com/Collab4exaNBody/exaStamp/pull/110).
+    - **Double precision SNAP force operator** (`snap_force_fp64`) — [#110](https://github.com/Collab4exaNBody/exaStamp/pull/110); SNAP GPU robustness fixes — [#116](https://github.com/Collab4exaNBody/exaStamp/pull/116).
+    - **Stillinger-Weber potential** — [#118](https://github.com/Collab4exaNBody/exaStamp/pull/118).
+    - **Fast global virial** computation from the forces (`compute_sum_fdotr`) — [#110](https://github.com/Collab4exaNBody/exaStamp/pull/110).
+    - **Long-range electrostatics rewrite**: Ewald and PPPM (`coulombic_ewald_*`, `coulombic_pppm*`) with triclinic cells, slab correction, distributed or replicated FFT mesh and GPU FFTs (cuFFT, hipFFT); unified short-range Wolf, DSF and reaction-field operators — [#111](https://github.com/Collab4exaNBody/exaStamp/pull/111).
+    - **IGAR field potential** improvements — [#115](https://github.com/Collab4exaNBody/exaStamp/pull/115).
+
+    **🧪 Physics & Numerics**
+
+    - **Two-temperature model rewrite**: Langevin electron-ion coupling with electronic stopping, electronic heat diffusion with sub-stepping, multi-rank initialization fixes and GPU kernels — [#109](https://github.com/Collab4exaNBody/exaStamp/pull/109).
+    - **Temperature with 3N-3 degrees of freedom** in thermodynamic output and thermostats — [#104](https://github.com/Collab4exaNBody/exaStamp/pull/104).
+    - **Energies and virial computed only when needed** (`thermo_state_every_step`) — [#107](https://github.com/Collab4exaNBody/exaStamp/pull/107).
+
+    **🔧 Refactoring & Tooling**
+
+    - **Physics regression tests** for all interatomic potentials — [#114](https://github.com/Collab4exaNBody/exaStamp/pull/114).
     - **Unified thermodynamic output** for screen and file (`log_mode`, `log_format`), with the full stress tensor and the pure virial available separately. The pressure tensor keywords were renamed from `prx`/`pry`/`prz` to `pxx`/`pyy`/`pzz`.
     - **Machine learning potential build options** renamed to `EXASTAMP_MLIP_<NAME>_BUILD` (see [build options](../BuildInstall/cmake_installation.md#build-options-and-optional-packages)).
     - **Electrostatics operators renamed**; old names are kept as aliases or abort with a migration message.
+
+    ---
+
+    [Full Changelog](https://github.com/Collab4exaNBody/exaStamp/compare/v3.8.1...v3.8.2)
+
+??? note "Release 3.8.1"
+
+    ## Release 3.8.1
+
+    Use with exaNBody 2.1.1 and onika 1.1.0.
+
+    **✨ New Features**
+
+    - **k2b pair potential** — [#81](https://github.com/Collab4exaNBody/exaStamp/pull/81).
+    - **Yukawa pair potential** — [#79](https://github.com/Collab4exaNBody/exaStamp/pull/79).
+    - **`init_rsa`**: non-overlapping particle packing with random sequential adsorption (`rsa_mpi` library) — [#88](https://github.com/Collab4exaNBody/exaStamp/pull/88).
+    - **Minimization schemes** — [#96](https://github.com/Collab4exaNBody/exaStamp/pull/96).
+    - **Improved wall operators** — [#94](https://github.com/Collab4exaNBody/exaStamp/pull/94).
+    - **GPU-compatible REBO** — [#90](https://github.com/Collab4exaNBody/exaStamp/pull/90).
+    - **Grid cell scalar to particle on GPU** — [#85](https://github.com/Collab4exaNBody/exaStamp/pull/85).
+
+    **🧪 Physics & Numerics**
+
+    - **Flexible molecules on GPU**: `pow()` removed from the kernels — [#92](https://github.com/Collab4exaNBody/exaStamp/pull/92).
+    - **Neighbor lists no longer rebuilt at every step** when the domain evolves (NPT, deformation): `particle_displ_over` missed `threshold_lab`.
+    - **POD**: OpenMP conflicts with the BLAS library solved — [#78](https://github.com/Collab4exaNBody/exaStamp/pull/78).
+
+    **🔧 Refactoring & Tooling**
+
+    - **IO, compute and analysis libraries and operators reorganized** — [#83](https://github.com/Collab4exaNBody/exaStamp/pull/83), [#100](https://github.com/Collab4exaNBody/exaStamp/pull/100).
+    - **Cuda warnings and `std::array` compatibility fixes** — [#86](https://github.com/Collab4exaNBody/exaStamp/pull/86); ready for the next `CudaMMVector` of onika — [#99](https://github.com/Collab4exaNBody/exaStamp/pull/99).
+
+    ---
+
+    [Full Changelog](https://github.com/Collab4exaNBody/exaStamp/compare/v3.8.0...v3.8.1)
 
 ??? note "Release 3.8.0"
 

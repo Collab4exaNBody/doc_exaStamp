@@ -71,6 +71,11 @@ energies.
 
 ## **Non-bonding forces and precision**
 
+!!! warning "Development branch"
+
+    `ljexp6rf_pc_fp32` is available on the `hip-molecules` development branch of exaStamp, not yet merged into `main` or in a release. On `main`, only `ljexp6rf_pc` (double precision) exists.
+
+
 The non-bonding forces (`potentials_for_pairs`, with the intramolecular pair weights) are computed by one of two
 operators:
 
@@ -105,6 +110,11 @@ compute_nonbonding_forces:
     Use `ljexp6rf_pc` for accurate energies or comparisons with reference data.
 
 ## **Reaction field at the cutoff**
+
+!!! warning "Development branch"
+
+    `reaction_field_cutoff_mode` and the `cutoff_mode` key are available on the `hip-molecules` development branch of exaStamp, not yet merged into `main` or in a release. On `main`, the reaction field is always `truncated`.
+
 
 The reaction field energy is zero at its cutoff, but its force is not (see
 [Force at the cutoff](../Electrostatics/short.md#force-at-the-cutoff)). The `reaction_field_cutoff_mode` operator

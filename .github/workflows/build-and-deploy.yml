@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - doc-aio
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Published branches, one site each; the first one is the default version.
-  DOC_BRANCHES: "main doc-aio"
+  DOC_BRANCHES: "main"
 jobs:
   deploy:
     environment:
@@ -29,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: 3.x
-      - run: pip install zensical
+      - run: pip install zensical==0.0.71
       - run: bash scripts/build_versions.sh public
       - uses: actions/upload-pages-artifact@v4
         with:

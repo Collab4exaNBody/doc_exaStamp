@@ -30,10 +30,12 @@ trap cleanup EXIT
 rm -rf "$out"
 mkdir -p "$out"
 
+built=()
 for b in "${branches[@]}"; do
   if git -C "$repo" rev-parse --verify --quiet "refs/heads/$b" >/dev/null; then ref=$b
   elif git -C "$repo" rev-parse --verify --quiet "refs/remotes/origin/$b" >/dev/null; then ref=origin/$b
-  else echo "error: branch '$b' not found (locally or on origin)" >&2; exit 1; fi
+  elif [ "$b" = "$default" ]; then echo "error: default branch '$b' not found (locally or on origin)" >&2; exit 1
+  else echo "warning: branch '$b' not found (locally or on origin), skipped" >&2; continue; fi
 
   echo "=== $b ($ref)"
   git -C "$repo" worktree add --detach "$work/$b" "$ref" >/dev/null
@@ -53,9 +55,10 @@ EOF
     zensical build --clean
   )
   cp -r "$work/$b/site" "$out/$b"
+  built+=("$b")
 done
 
-python3 - "$out" "${branches[@]}" <<'EOF'
+python3 - "$out" "${built[@]}" <<'EOF'
 import json, sys
 out, branches = sys.argv[1], sys.argv[2:]
 versions = [{"version": b, "title": b, "aliases": ["latest"] if i == 0 else []} for i, b in enumerate(branches)]
@@ -75,4 +78,4 @@ cat > "$out/index.html" <<EOF
 </html>
 EOF
 touch "$out/.nojekyll"
-echo "=== done: $out (${branches[*]}, default $default)"
+echo "=== done: $out (${built[*]}, default $default)"
